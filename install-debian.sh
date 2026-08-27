@@ -13,6 +13,14 @@ command -v apt-get &>/dev/null || { err "This installer requires Debian or Ubunt
 
 export DEBIAN_FRONTEND=noninteractive
 
+apt_install() {
+    sudo apt-get install -y --no-install-recommends "$@"
+}
+
+apt_try_install() {
+    sudo apt-get install -y --no-install-recommends "$@" 2>/dev/null || true
+}
+
 echo ""
 echo "╔═══════════════════════════════════════════╗"
 echo "║       dwm-sky Installer (Debian)          ║"
@@ -24,11 +32,10 @@ info "Updating package lists..."
 sudo apt-get update -y
 ok "Package lists updated."
 
-# ── Build dependencies ───────────────────────────────────
-info "Installing build dependencies..."
-sudo apt-get install -y --no-install-recommends \
+# ── Build dependencies (C headers & libraries) ───────────
+info "Installing build dependencies (equivalent to Arch base-devel, libx11, libxft, etc.)..."
+apt_install \
     build-essential \
-    pkg-config \
     libx11-dev \
     libxinerama-dev \
     libxft-dev \
@@ -36,24 +43,27 @@ sudo apt-get install -y --no-install-recommends \
     libx11-xcb-dev \
     libxcb1-dev \
     libxcb-res0-dev \
-    libxcb-util-dev \
     libxrender-dev \
     libfontconfig1-dev \
     libfreetype6-dev
+
+# Optional build tools & xcb util dev packages with fallbacks
+apt_try_install pkg-config || apt_try_install pkgconf
+apt_try_install libxcb-util-dev || apt_try_install libxcb-util0-dev
 ok "Build dependencies installed."
 
-# ── Xorg / X Server ──────────────────────────────────────
-info "Installing Xorg server components..."
-sudo apt-get install -y --no-install-recommends \
-    xorg \
+# ── Xorg / X Server Components ───────────────────────────
+info "Installing X Server components (xserver-xorg, xinit, x11-xserver-utils)..."
+apt_install \
+    xserver-xorg \
     xinit \
     x11-xserver-utils \
     x11-utils
 ok "X server components installed."
 
-# ── Runtime dependencies ─────────────────────────────────
-info "Installing runtime tools & utilities..."
-sudo apt-get install -y --no-install-recommends \
+# ── Runtime dependencies & Desktop tools ─────────────────
+info "Installing runtime tools & utilities (rofi, picom, dunst, feh, etc.)..."
+apt_install \
     rofi \
     picom \
     dunst \
@@ -61,7 +71,7 @@ sudo apt-get install -y --no-install-recommends \
     flameshot \
     dex \
     alsa-utils \
-    slock \
+    i3lock \
     xss-lock \
     brightnessctl \
     xclip \
@@ -72,15 +82,22 @@ sudo apt-get install -y --no-install-recommends \
     pavucontrol \
     network-manager-gnome \
     libnotify-bin \
-    mate-polkit \
     xdg-user-dirs \
-    polybar \
     curl \
     git \
     rsync \
-    unzip \
-    dconf-gsettings-backend || true
-ok "Runtime dependencies installed."
+    unzip
+
+# Polkit agent (mate-polkit with fallbacks)
+apt_try_install mate-polkit || apt_try_install policykit-1-gnome || apt_try_install lxpolkit
+
+# Polybar (standard in Debian 11/12 repositories)
+apt_try_install polybar
+
+# GTK / dconf backend
+apt_try_install dconf-cli dconf-gsettings-backend
+
+ok "Runtime tools installed."
 
 # ── Terminal emulator ────────────────────────────────────
 terminal=""
@@ -91,26 +108,34 @@ done
 if [ -n "$terminal" ]; then
     ok "Terminal already installed: $terminal"
 else
-    info "Installing Alacritty terminal..."
-    sudo apt-get install -y alacritty || sudo apt-get install -y xterm
+    info "Installing terminal emulator (alacritty / xterm)..."
+    apt_try_install alacritty || apt_install xterm
 fi
 
 # ── Fonts ────────────────────────────────────────────────
 info "Installing fonts..."
-sudo apt-get install -y fonts-noto-color-emoji fonts-font-awesome || true
+apt_try_install fonts-noto-color-emoji fonts-font-awesome
 
 FONT_DIR="$HOME/.local/share/fonts"
 mkdir -p "$FONT_DIR"
 
-info "Downloading Meslo Nerd Font..."
+info "Downloading MesloLGS Nerd Font..."
 curl -fsSL -o "$FONT_DIR/MesloLGS NF Regular.ttf" \
     "https://github.com/romkatv/powerlevel10k-media/raw/master/MesloLGS%20NF%20Regular.ttf" || true
 curl -fsSL -o "$FONT_DIR/MesloLGS NF Bold.ttf" \
     "https://github.com/romkatv/powerlevel10k-media/raw/master/MesloLGS%20NF%20Bold.ttf" || true
+curl -fsSL -o "$FONT_DIR/MesloLGS NF Italic.ttf" \
+    "https://github.com/romkatv/powerlevel10k-media/raw/master/MesloLGS%20NF%20Italic.ttf" || true
+curl -fsSL -o "$FONT_DIR/MesloLGS NF BI.ttf" \
+    "https://github.com/romkatv/powerlevel10k-media/raw/master/MesloLGS%20NF%20Bold%20Italic.ttf" || true
 
 if [ -d "$REPO_DIR/config/polybar/fonts" ]; then
     cp -r "$REPO_DIR/config/polybar/fonts/"* "$FONT_DIR/" 2>/dev/null || true
 fi
+
+# Also install system-wide so all sessions detect Meslo Nerd Font
+sudo mkdir -p /usr/local/share/fonts/
+sudo cp -f "$FONT_DIR"/Meslo*.ttf /usr/local/share/fonts/ 2>/dev/null || true
 
 fc-cache -fv >/dev/null 2>&1 || true
 ok "Fonts configured."
@@ -136,6 +161,13 @@ cd "$REPO_DIR"
 make clean
 make
 sudo make install
+
+# Ensure ~/.xinitrc is placed for startx
+if [ -f "$REPO_DIR/scripts/.xinitrc" ] && [ ! -f "$HOME/.xinitrc" ]; then
+    cp "$REPO_DIR/scripts/.xinitrc" "$HOME/.xinitrc"
+    chmod +x "$HOME/.xinitrc"
+fi
+
 ok "dwm-sky built and installed successfully."
 
 # ── Summary ──────────────────────────────────────────────
