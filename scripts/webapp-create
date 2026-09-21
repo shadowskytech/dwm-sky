@@ -9,7 +9,7 @@ create_webapp() {
     local name="$1"
     local url="$2" 
     local icon_url="$3"
-    local browser="${4:-webapp-launcher}"
+    local browser="${4:-webapp-launch}"
     
     if [[ -z "$name" || -z "$url" ]]; then
         echo "Usage: webapp-create 'App Name' 'https://url.com' 'icon_url' [browser-command]"
@@ -38,7 +38,7 @@ create_webapp() {
     cat > "$desktop_file" << EOF
 [Desktop Entry]
 Name=$name
-Exec=$browser $url
+Exec=$browser "$url"
 Icon=$icon_path
 Type=Application
 Categories=Network;WebApp;
