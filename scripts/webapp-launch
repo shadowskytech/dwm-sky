@@ -1,18 +1,124 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# webapp-launch — Open a URL in a standalone Chromium-family app window.
+# Portable across Linux desktops/WMs (X11 or Wayland); no dwm-specific deps.
 
-browser=$(xdg-settings get default-web-browser)
+set -euo pipefail
 
-case $browser in
-google-chrome* | brave-* | chromium* | microsoft-edge* | opera* | vivaldi* | helium-browser* | thorium*) ;;
-*)
-    # Default browser is not a known Chromium variant; scan for one that supports --app=
-    for _c in brave-origin brave-browser google-chrome-stable google-chrome chromium thorium-browser; do
-        if command -v "$_c" >/dev/null 2>&1; then
-            exec "$_c" --app="$1" "${@:2}" >/dev/null 2>&1
+wm_class=""
+profile_dir=""
+url=""
+extra_args=()
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --class)
+            wm_class="${2:-}"
+            shift 2
+            ;;
+        --class=*)
+            wm_class="${1#--class=}"
+            shift
+            ;;
+        --profile)
+            profile_dir="${2:-}"
+            shift 2
+            ;;
+        --profile=*)
+            profile_dir="${1#--profile=}"
+            shift
+            ;;
+        -h|--help)
+            echo "Usage: webapp-launch [--class NAME] [--profile DIR] <url> [browser-args...]"
+            exit 0
+            ;;
+        --)
+            shift
+            break
+            ;;
+        *)
+            if [[ -z "$url" ]]; then
+                url="$1"
+            else
+                extra_args+=("$1")
+            fi
+            shift
+            ;;
+    esac
+done
+
+while [[ $# -gt 0 ]]; do
+    if [[ -z "$url" ]]; then
+        url="$1"
+    else
+        extra_args+=("$1")
+    fi
+    shift
+done
+
+if [[ -z "$url" ]]; then
+    echo "Usage: webapp-launch [--class NAME] [--profile DIR] <url> [browser-args...]" >&2
+    exit 1
+fi
+
+if [[ "$url" != *"://"* ]]; then
+    url="https://$url"
+fi
+
+resolve_browser_cmd() {
+    local desktop="" exec_cmd="" bin="" dir candidate
+
+    if command -v xdg-settings >/dev/null 2>&1; then
+        desktop="$(xdg-settings get default-web-browser 2>/dev/null || true)"
+    fi
+
+    case "$desktop" in
+        google-chrome*|brave-*|chromium*|microsoft-edge*|opera*|vivaldi*|helium-browser*|thorium*)
+            for dir in \
+                "${XDG_DATA_HOME:-$HOME/.local/share}/applications" \
+                "$HOME/.nix-profile/share/applications" \
+                "/usr/local/share/applications" \
+                "/usr/share/applications"; do
+                if [[ -f "$dir/$desktop" ]]; then
+                    exec_cmd="$(sed -n 's/^Exec=//p' "$dir/$desktop" | head -n1)"
+                    exec_cmd="${exec_cmd%% %*}"
+                    bin="${exec_cmd%% *}"
+                    bin="${bin#\"}"
+                    bin="${bin%\"}"
+                    if [[ -n "$bin" ]] && command -v "$bin" >/dev/null 2>&1; then
+                        printf '%s\n' "$bin"
+                        return 0
+                    fi
+                fi
+            done
+            ;;
+    esac
+
+    for candidate in \
+        brave-origin brave-browser brave \
+        google-chrome-stable google-chrome \
+        chromium chromium-browser thorium-browser \
+        vivaldi-stable microsoft-edge helium-browser; do
+        if command -v "$candidate" >/dev/null 2>&1; then
+            printf '%s\n' "$candidate"
+            return 0
         fi
     done
-    exit 1
-    ;;
-esac
 
-exec $(sed -n 's/^Exec=\([^ ]*\).*/\1/p' {~/.local,~/.nix-profile,/usr}/share/applications/"$browser" 2>/dev/null | head -1) --app="$1" "${@:2}" >/dev/null 2>&1
+    return 1
+}
+
+browser_bin="$(resolve_browser_cmd)" || {
+    echo "webapp-launch: no Chromium-based browser found (required for --app=)." >&2
+    exit 1
+}
+
+cmd=("$browser_bin" "--app=$url")
+[[ -n "$wm_class" ]] && cmd+=("--class=$wm_class")
+[[ -n "$profile_dir" ]] && cmd+=("--user-data-dir=$profile_dir")
+[[ ${#extra_args[@]} -gt 0 ]] && cmd+=("${extra_args[@]}")
+
+if command -v setsid >/dev/null 2>&1; then
+    setsid -f "${cmd[@]}" >/dev/null 2>&1
+else
+    nohup "${cmd[@]}" >/dev/null 2>&1 &
+fi

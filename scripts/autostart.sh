@@ -5,7 +5,7 @@
 
 # ── Phase 1: Blocking ──────────────────────────────────────────────────────────
 # Display Power Management & Idle
-# 5 min (300s) until dim notifier, 30s cycle until slock (total 330s / 5.5m)
+# 5 min (300s) idle timeout before slock (30s cycle)
 xset s 300 30
 # Enable DPMS: turn display off after 8 min (480s)
 xset +dpms
@@ -26,10 +26,15 @@ wait
 THEME_ENV="${XDG_CONFIG_HOME:-$HOME/.config}/dwm-sky/theme-env.sh"
 [ -f "$THEME_ENV" ] && . "$THEME_ENV"
 
+# XSettings daemon (broadcasts GTK theme, icons, and cursor to X11 apps & tray)
+if ! pgrep -x xsettingsd >/dev/null; then
+    xsettingsd &
+fi
+
 # Desktop identity
 
-# Wallpaper (moved here from Phase 1 — does not need to block dwm startup)
-feh --randomize --bg-fill ~/Pictures/backgrounds/* 2>/dev/null &
+# Wallpaper (select only valid image files to prevent non-image files from crashing feh)
+find "$HOME/Pictures/backgrounds" -maxdepth 1 -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.webp" \) | shuf -n 1 | xargs feh --bg-fill 2>/dev/null &
 
 # Compositor
 picom -b 2>/dev/null &
@@ -57,12 +62,17 @@ done
 nm-applet --sm-disable 2>/dev/null &
 
 # Launch Polybar
-"$HOME/.config/polybar/launch.sh" 2>/dev/null &
+"$HOME/.config/polybar/launch.sh" 2>/dev/null 
 
 # Clipboard daemon
-pgrep -x copyq >/dev/null || copyq --start-server &
+if ! pgrep -x copyq >/dev/null; then
+    copyq --start-server &
+fi
 
-# Session locker (xss-lock hooks X11 screensaver and systemd sleep to slock)
-pgrep -x xss-lock >/dev/null || xss-lock -- slock &
+# Session locker (xss-lock hooks X11 screensaver, loginctl lock-session, and sleep to slock)
+LOCK_CMD="$(command -v dwm-lock || echo "$HOME/.local/share/dwm-sky/scripts/dwm-lock")"
+if ! pgrep -x xss-lock >/dev/null; then
+    xss-lock -l -- "$LOCK_CMD" &
+fi
 
-dex -a 2>/dev/null
+dex -a 2>/dev/null &

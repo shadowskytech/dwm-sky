@@ -43,13 +43,22 @@ install: all
 	@echo "==> Syncing local repo to data dir..."
 	mkdir -p ${DATA_DIR}
 	if [ "$$(realpath .)" != "$$(realpath ${DATA_DIR})" ]; then \
-		cp -rf . ${DATA_DIR}/; \
+		if command -v rsync >/dev/null 2>&1; then \
+			rsync -a --delete --exclude='.git' --exclude='release' --exclude='*.o' ./ ${DATA_DIR}/; \
+		else \
+			cp -rf . ${DATA_DIR}/; \
+			rm -rf ${DATA_DIR}/.git ${DATA_DIR}/release ${DATA_DIR}/*.o; \
+		fi; \
 	fi
-	@echo "==> Installing config directories..."
+	@echo "==> Seeding config directories (preserving existing files)..."
 	for dir in config/*/; do \
-		dst=${CFG_DIR}/$$(basename "$$dir"); \
-		[ -L "$$dst" ] && rm -f "$$dst"; \
-		cp -rfL --remove-destination "$$dir" "$$dst"; \
+		b=$$(basename "$$dir"); \
+		mkdir -p "${CFG_DIR}/$$b"; \
+		(cd "$$dir" && find . -type f -o -type l | while IFS= read -r f; do \
+			f="$${f#./}"; \
+			dst="${CFG_DIR}/$$b/$$f"; \
+			test -e "$$dst" || { mkdir -p "$$(dirname "$$dst")" && cp -aL "$$f" "$$dst"; }; \
+		done); \
 	done
 	@echo "==> Installing scripts to PATH..."
 	for f in scripts/*; do \
@@ -78,6 +87,10 @@ uninstall:
 	rm -f ${DESTDIR}${PREFIX}/bin/dwm \
 		${DESTDIR}${MANPREFIX}/man1/dwm.1 \
 		/usr/share/xsessions/dwm.desktop
+	for f in scripts/*; do \
+		case "$$(basename $$f)" in autostart*) continue;; esac; \
+		rm -f "${DESTDIR}${PREFIX}/bin/$$(basename $$f)"; \
+	done
 
 release: dwm
 	mkdir -p release

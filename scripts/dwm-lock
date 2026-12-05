@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# dwm-lock — Screen lock wrapper for xss-lock + slock
+# Handles both:
+#   1. Sleep/suspend (XSS_SLEEP_LOCK_FD is set by xss-lock -l)
+#   2. Idle timeout or `loginctl lock-session` (XSS_SLEEP_LOCK_FD is unset)
+
+set -u
+
+if [[ -n "${XSS_SLEEP_LOCK_FD:-}" && -e "/dev/fd/$XSS_SLEEP_LOCK_FD" ]]; then
+    # Start slock without inheriting the sleep-lock FD, give it 0.25s to cover
+    # the screen before suspend, then close the FD so systemd can sleep.
+    slock {XSS_SLEEP_LOCK_FD}<&- &
+    sleep 0.25
+    exec {XSS_SLEEP_LOCK_FD}<&-
+    wait
+else
+    exec slock
+fi

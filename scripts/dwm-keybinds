@@ -1,13 +1,46 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# dwm-keybinds — Searchable Rofi cheatsheet of active DWM keybindings.
+# Reads ~/.config/dwm-sky/hotkeys.toml (falling back to default config or docs).
 
-# Display DWM keybindings from docs/src/keybinds.md in a rofi menu.
+set -euo pipefail
 
-SCRIPT_DIR="$(dirname "$(realpath "$0")")"
-KEYBINDS_PATH="${HOME}/.local/share/dwm-sky/docs/src/keybinds.md"
-[ -f "$KEYBINDS_PATH" ] || KEYBINDS_PATH="${SCRIPT_DIR}/../docs/src/keybinds.md"
+USER_TOML="${XDG_CONFIG_HOME:-$HOME/.config}/dwm-sky/hotkeys.toml"
+DEFAULT_TOML="${XDG_DATA_HOME:-$HOME/.local/share}/dwm-sky/config/hotkeys.toml"
+KEYBINDS_MD="${XDG_DATA_HOME:-$HOME/.local/share}/dwm-sky/docs/src/keybinds.md"
 
-# Parse markdown: emit section headers and | `key` | description | rows
-parse_bindings() {
+toml_file=""
+if [[ -f "$USER_TOML" ]]; then
+    toml_file="$USER_TOML"
+elif [[ -f "$DEFAULT_TOML" ]]; then
+    toml_file="$DEFAULT_TOML"
+fi
+
+parse_toml() {
+    python3 - "$1" <<'PY'
+import html, pathlib, sys, tomllib
+
+data = tomllib.loads(pathlib.Path(sys.argv[1]).read_text())
+keys = data.get("keys") or data.get("vars", {}).get("keys", [])
+tag_keys = data.get("tag_keys") or data.get("vars", {}).get("tag_keys", [])
+
+if not keys:
+    sys.exit(1)
+
+for k in keys:
+    mod = str(k.get("mod", "")).strip()
+    key = str(k.get("key", "")).strip()
+    desc = str(k.get("desc", "") or k.get("func", "")).strip()
+    if not key:
+        continue
+    combo = f"{mod} + {key}" if mod else key
+    print(f"<b>{html.escape(combo)}</b>  <i>{html.escape(desc)}</i>")
+
+if tag_keys:
+    print("<b>SUPER + 1..9</b>  <i>Switch tag (Shift=move, Ctrl=toggle view)</i>")
+PY
+}
+
+parse_markdown() {
     awk '
     /^## / {
         section = substr($0, 4)
@@ -23,20 +56,24 @@ parse_bindings() {
         if (n >= 2) {
             key = cols[1]
             desc = cols[2]
-            # Strip backticks
             gsub(/`/, "", key)
             if (key ~ /^[-]+$/) next
-            # Escape XML for rofi pango markup
             gsub(/&/, "\\&amp;", key);  gsub(/&/, "\\&amp;", desc)
             gsub(/</, "\\&lt;",  key);  gsub(/</, "\\&lt;",  desc)
             gsub(/>/, "\\&gt;",  key);  gsub(/>/, "\\&gt;",  desc)
             printf "<b>%s</b>  <i>%s</i>\n", key, desc
         }
     }
-    ' "$KEYBINDS_PATH"
+    ' "$KEYBINDS_MD"
 }
 
-mapfile -t BINDINGS < <(parse_bindings)
+bindings=""
+if [[ -n "$toml_file" ]] && command -v python3 >/dev/null 2>&1; then
+    bindings="$(parse_toml "$toml_file" 2>/dev/null || true)"
+fi
 
-printf '%s\n' "${BINDINGS[@]}" | rofi -dmenu -i -markup-rows -p "Keybinds:"
+if [[ -z "$bindings" && -f "$KEYBINDS_MD" ]]; then
+    bindings="$(parse_markdown)"
+fi
 
+printf '%s\n' "$bindings" | rofi -dmenu -i -markup-rows -p "Keybinds:"

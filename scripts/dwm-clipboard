@@ -1,32 +1,54 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────
-# dwm-clipboard — CopyQ toggle & right-edge placement
+# dwm-clipboard — Portable CopyQ clipboard wrapper for dwm-sky
+# Toggles and positions CopyQ history modal on the right edge.
 # ─────────────────────────────────────────────────────────
 
+# Ensure CopyQ server is running
 if ! pgrep -x copyq >/dev/null; then
     copyq --start-server &
     sleep 0.2
 fi
 
-# If already visible, hide it
-if copyq visible 2>/dev/null | grep -q "true"; then
-    copyq hide
-    exit 0
-fi
+ACTION="${1:-toggle}"
 
-# Show CopyQ
-copyq show
+case "$ACTION" in
+    show)
+        copyq show
+        ;;
+    hide)
+        copyq hide
+        exit 0
+        ;;
+    toggle)
+        if copyq visible 2>/dev/null | grep -q "true"; then
+            copyq hide
+            exit 0
+        else
+            copyq show
+        fi
+        ;;
+    *)
+        echo "Usage: $0 {toggle|show|hide}"
+        exit 1
+        ;;
+esac
 
-# Immediately target the main window and position on the right edge
-for id in $(xdotool search --class "copyq"); do
-    w=$(xwininfo -id "$id" 2>/dev/null | awk '/Width:/ {print $2}')
-    if [ "${w:-0}" -gt 200 ]; then
+# Allow DWM manage() to complete mapping
+sleep 0.12
+
+# Position window on the right edge
+if command -v xdotool >/dev/null 2>&1; then
+    WIN=$(xdotool search --onlyvisible --class copyq 2>/dev/null | head -n1)
+    if [ -n "$WIN" ]; then
         read -r sw sh < <(xdotool getdisplaygeometry 2>/dev/null || echo "1920 1080")
         W=480
         H=$((sh - 60))
         X=$((sw - W - 12))
         Y=40
-        xdotool windowsize "$id" "$W" "$H" windowmove "$id" "$X" "$Y" windowfocus "$id" 2>/dev/null
-        break
+        
+        xdotool windowsize "$WIN" "$W" "$H" 2>/dev/null || true
+        xdotool windowmove "$WIN" "$X" "$Y" 2>/dev/null || true
+        xdotool windowfocus "$WIN" 2>/dev/null || true
     fi
-done
+fi

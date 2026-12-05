@@ -1,91 +1,343 @@
-#!/bin/bash
-# DWM Web App Manager - Similar to Omarchy's web2app
+#!/usr/bin/env bash
+# webapp-create (aliased as `webapp`) — Portable Linux Web App .desktop manager.
+# Works with any XDG launcher (rofi, dmenu, wofi, GNOME, KDE, etc.).
 
-APPS_DIR="$HOME/.local/share/applications"
-ICONS_DIR="$HOME/.local/share/icons"
+set -euo pipefail
 
-# Function to create a web app
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+APPS_DIR="$DATA_HOME/applications"
+ICONS_DIR="$DATA_HOME/icons/webapps"
+PROFILES_DIR="$DATA_HOME/webapps/profiles"
+
+slugify() {
+    printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr ' ' '-' | sed 's/[^a-z0-9-]//g; s/-\+/-/g; s/^-//; s/-$//'
+}
+
+normalize_url() {
+    local u="$1"
+    if [[ "$u" != *"://"* ]]; then
+        u="https://$u"
+    fi
+    printf '%s\n' "$u"
+}
+
+ext_from_url() {
+    case "${1%%\?*}" in
+        *.svg|*.SVG)              echo "svg" ;;
+        *.webp|*.WEBP)            echo "webp" ;;
+        *.ico|*.ICO)              echo "ico" ;;
+        *.jpg|*.jpeg|*.JPG|*.JPEG) echo "jpg" ;;
+        *)                        echo "png" ;;
+    esac
+}
+
+fetch_to_file() {
+    local src="$1" dst="$2"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --max-time 8 -A "Mozilla/5.0" -o "$dst" "$src" 2>/dev/null && [[ -s "$dst" ]]
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q --timeout=8 -O "$dst" "$src" 2>/dev/null && [[ -s "$dst" ]]
+    else
+        return 1
+    fi
+}
+
+extract_html_icon_urls() {
+    local page_url="$1"
+    command -v python3 >/dev/null 2>&1 || return 0
+    local html_head=""
+    if command -v curl >/dev/null 2>&1; then
+        html_head="$(curl -fsSL --max-time 8 -A "Mozilla/5.0" "$page_url" 2>/dev/null | head -c 65536 || true)"
+    elif command -v wget >/dev/null 2>&1; then
+        html_head="$(wget -qO- --timeout=8 "$page_url" 2>/dev/null | head -c 65536 || true)"
+    fi
+    [[ -n "$html_head" ]] || return 0
+
+    python3 - "$page_url" <<<"$html_head" <<'PY'
+import sys
+from html.parser import HTMLParser
+from urllib.parse import urljoin
+
+base_url = sys.argv[1]
+html = sys.stdin.read()
+
+class IconParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.candidates = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() != "link":
+            return
+        d = {k.lower(): (v or "") for k, v in attrs}
+        rel = d.get("rel", "").lower().split()
+        href = d.get("href", "").strip()
+        if not href:
+            return
+        if "apple-touch-icon" in rel or "apple-touch-icon-precomposed" in rel:
+            self.candidates.append((0, urljoin(base_url, href)))
+        elif "icon" in rel:
+            self.candidates.append((1, urljoin(base_url, href)))
+
+p = IconParser()
+p.feed(html)
+for _, u in sorted(p.candidates, key=lambda x: x[0]):
+    print(u)
+PY
+}
+
+resolve_icon() {
+    local clean_name="$1" app_url="$2" explicit_icon="${3:-}"
+    local ext out candidate host
+
+    rm -f "$ICONS_DIR/${clean_name}."* 2>/dev/null || true
+
+    # 1. Explicit local file path
+    if [[ -n "$explicit_icon" && -f "$explicit_icon" ]]; then
+        ext="$(ext_from_url "$explicit_icon")"
+        out="$ICONS_DIR/${clean_name}.${ext}"
+        cp -f "$explicit_icon" "$out"
+        printf '%s\n' "$out"
+        return 0
+    fi
+
+    # 2. Explicit icon URL
+    if [[ -n "$explicit_icon" ]]; then
+        ext="$(ext_from_url "$explicit_icon")"
+        out="$ICONS_DIR/${clean_name}.${ext}"
+        if fetch_to_file "$explicit_icon" "$out"; then
+            printf '%s\n' "$out"
+            return 0
+        fi
+        rm -f "$out"
+        echo "Warning: failed to download icon from $explicit_icon; trying automatic lookup..." >&2
+    fi
+
+    # 3. Dashboard Icons CDN (crisp PNGs for common apps)
+    out="$ICONS_DIR/${clean_name}.png"
+    if fetch_to_file "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/${clean_name}.png" "$out"; then
+        printf '%s\n' "$out"
+        return 0
+    fi
+    rm -f "$out"
+
+    # 4. Website HTML <link rel="apple-touch-icon" / "icon">
+    while IFS= read -r candidate; do
+        [[ -n "$candidate" ]] || continue
+        ext="$(ext_from_url "$candidate")"
+        out="$ICONS_DIR/${clean_name}.${ext}"
+        if fetch_to_file "$candidate" "$out"; then
+            printf '%s\n' "$out"
+            return 0
+        fi
+        rm -f "$out"
+    done < <(extract_html_icon_urls "$app_url")
+
+    # 5. Favicon fallbacks (Google S2 128px -> /favicon.ico)
+    host="${app_url#*://}"
+    host="${host%%/*}"
+    out="$ICONS_DIR/${clean_name}.png"
+    if fetch_to_file "https://www.google.com/s2/favicons?domain=${host}&sz=128" "$out"; then
+        printf '%s\n' "$out"
+        return 0
+    fi
+    rm -f "$out"
+
+    out="$ICONS_DIR/${clean_name}.ico"
+    if fetch_to_file "https://${host}/favicon.ico" "$out"; then
+        printf '%s\n' "$out"
+        return 0
+    fi
+    rm -f "$out"
+
+    return 1
+}
+
 create_webapp() {
-    local name="$1"
-    local url="$2" 
-    local icon_url="$3"
-    local browser="${4:-webapp-launch}"
-    
-    if [[ -z "$name" || -z "$url" ]]; then
-        echo "Usage: webapp-create 'App Name' 'https://url.com' 'icon_url' [browser-command]"
+    local isolated=0
+    local pos=()
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --isolated)
+                isolated=1
+                shift
+                ;;
+            *)
+                pos+=("$1")
+                shift
+                ;;
+        esac
+    done
+
+    local name="${pos[0]:-}"
+    local raw_url="${pos[1]:-}"
+    local icon_arg="${pos[2]:-}"
+    local browser="${pos[3]:-webapp-launch}"
+
+    if [[ -z "$name" || -z "$raw_url" ]]; then
+        echo "Usage: webapp create 'App Name' 'https://url.com' ['icon_url_or_path'] [browser] [--isolated]" >&2
         exit 1
     fi
-    
-    # Create directories if they don't exist
-    mkdir -p "$APPS_DIR" "$ICONS_DIR"
-    
-    # Clean name for filename
-    local clean_name=$(echo "$name" | tr '[:upper:]' '[:lower:]' | tr ' ' '-' | sed 's/[^a-z0-9-]//g')
-    local desktop_file="$APPS_DIR/${clean_name}.desktop"
-    local icon_path="$ICONS_DIR/${clean_name}.png"
-    
-    # Download icon if provided
-    if [[ -n "$icon_url" ]]; then
-        echo "Downloading icon..."
-        if command -v curl >/dev/null 2>&1; then
-            curl -s -o "$icon_path" "$icon_url"
-        elif command -v wget >/dev/null 2>&1; then
-            wget -q -O "$icon_path" "$icon_url"
-        fi
+
+    local url clean_name
+    url="$(normalize_url "$raw_url")"
+    clean_name="$(slugify "$name")"
+    if [[ -z "$clean_name" ]]; then
+        echo "Error: app name '$name' contains no ASCII letters or digits for filename." >&2
+        exit 1
     fi
-    
-    # Create desktop entry
-    cat > "$desktop_file" << EOF
-[Desktop Entry]
-Name=$name
-Exec=$browser "$url"
-Icon=$icon_path
-Type=Application
-Categories=Network;WebApp;
-StartupWMClass=$clean_name
-Comment=Web app for $name
-EOF
-    
+
+    mkdir -p "$APPS_DIR" "$ICONS_DIR"
+
+    local desktop_file="$APPS_DIR/${clean_name}.desktop"
+    local wm_class="webapp-${clean_name}"
+    local icon_path=""
+    icon_path="$(resolve_icon "$clean_name" "$url" "$icon_arg" || true)"
+    if [[ -z "$icon_path" ]]; then
+        echo "Warning: could not fetch an icon for $name; creating shortcut without icon." >&2
+    fi
+
+    local exec_line=""
+    if [[ "$browser" == "webapp-launch" ]]; then
+        exec_line="webapp-launch --class \"$wm_class\""
+        if [[ "$isolated" -eq 1 ]]; then
+            local profile_dir="$PROFILES_DIR/$clean_name"
+            mkdir -p "$profile_dir"
+            exec_line+=" --profile \"$profile_dir\""
+        fi
+        exec_line+=" \"$url\""
+    else
+        exec_line="$browser \"$url\""
+    fi
+
+    {
+        printf '[Desktop Entry]\n'
+        printf 'Name=%s\n' "$name"
+        printf 'Exec=%s\n' "$exec_line"
+        if [[ -n "$icon_path" ]]; then
+            printf 'Icon=%s\n' "$icon_path"
+        fi
+        printf 'Type=Application\n'
+        printf 'Terminal=false\n'
+        printf 'StartupNotify=true\n'
+        printf 'StartupWMClass=%s\n' "$wm_class"
+        printf 'Categories=Network;WebApp;\n'
+        printf 'Comment=Web app for %s\n' "$name"
+    } > "$desktop_file"
+
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true
+    fi
+
     echo "Created web app: $name"
     echo "Desktop file: $desktop_file"
-    echo "Launch with: dmenu or run '$browser --app=$url'"
+    echo "WM_CLASS: $wm_class"
+    [[ -n "$icon_path" ]] && echo "Icon: $icon_path"
+    [[ "$isolated" -eq 1 ]] && echo "Isolated profile: $PROFILES_DIR/$clean_name"
+    echo "Launch with: $exec_line"
 }
 
-# Function to remove a web app
 remove_webapp() {
-    local name="$1"
+    local purge=0
+    local name=""
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --purge)
+                purge=1
+                shift
+                ;;
+            *)
+                if [[ -z "$name" ]]; then
+                    name="$1"
+                fi
+                shift
+                ;;
+        esac
+    done
+
     if [[ -z "$name" ]]; then
-        echo "Usage: webapp-remove 'App Name'"
+        echo "Usage: webapp remove 'App Name' [--purge]" >&2
         exit 1
     fi
-    
-    local clean_name=$(echo "$name" | tr '[:upper:]' '[:lower:]' | tr ' ' '-' | sed 's/[^a-z0-9-]//g')
-    local desktop_file="$APPS_DIR/${clean_name}.desktop"
-    local icon_path="$ICONS_DIR/${clean_name}.png"
-    
-    if [[ -f "$desktop_file" ]]; then
-        rm "$desktop_file"
-        echo "Removed desktop file: $desktop_file"
+
+    local clean_name desktop_file icon_path profile_dir
+    clean_name="$(slugify "$name")"
+    if [[ -z "$clean_name" ]]; then
+        echo "Error: invalid app name '$name'." >&2
+        exit 1
     fi
-    
-    if [[ -f "$icon_path" ]]; then
-        rm "$icon_path"
+
+    desktop_file="$APPS_DIR/${clean_name}.desktop"
+    if [[ ! -f "$desktop_file" ]]; then
+        echo "Not found: $desktop_file" >&2
+        exit 1
+    fi
+
+    if ! grep -q '^Categories=.*WebApp' "$desktop_file" 2>/dev/null; then
+        echo "Refusing to delete '$desktop_file' (not tagged with Categories=...WebApp)." >&2
+        exit 1
+    fi
+
+    icon_path="$(sed -n 's/^Icon=//p' "$desktop_file" | head -n1)"
+    rm -f "$desktop_file"
+    echo "Removed desktop file: $desktop_file"
+
+    if [[ -n "$icon_path" && "$icon_path" == "$ICONS_DIR/"* && -f "$icon_path" ]]; then
+        rm -f "$icon_path"
         echo "Removed icon: $icon_path"
     fi
+
+    profile_dir="$PROFILES_DIR/$clean_name"
+    if [[ -d "$profile_dir" ]]; then
+        if [[ "$purge" -eq 1 ]]; then
+            rm -rf "$profile_dir"
+            echo "Removed isolated profile: $profile_dir"
+        else
+            echo "Note: isolated profile kept at $profile_dir (run with --purge to delete)."
+        fi
+    fi
+
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true
+    fi
 }
 
-# Function to list web apps
 list_webapps() {
+    local found=0 desktop_file name slug extra
     echo "Installed web apps:"
+    shopt -s nullglob
     for desktop_file in "$APPS_DIR"/*.desktop; do
-        if [[ -f "$desktop_file" ]] && grep -q "Categories=.*WebApp" "$desktop_file" 2>/dev/null; then
-            local name=$(grep "^Name=" "$desktop_file" | cut -d'=' -f2-)
-            echo "  - $name"
+        if grep -q '^Categories=.*WebApp' "$desktop_file" 2>/dev/null; then
+            name="$(grep -m1 '^Name=' "$desktop_file" | cut -d'=' -f2-)"
+            slug="$(basename "$desktop_file" .desktop)"
+            extra=""
+            [[ -d "$PROFILES_DIR/$slug" ]] && extra=" [isolated]"
+            echo "  - $name ($slug)$extra"
+            found=1
         fi
     done
+    shopt -u nullglob
+    if [[ "$found" -eq 0 ]]; then
+        echo "  (none)"
+    fi
 }
 
-# Main script logic
+usage() {
+    cat <<'EOF'
+Web App Manager
+
+Usage:
+  webapp create 'App Name' 'https://url.com' ['icon_url_or_path'] [browser] [--isolated]
+  webapp remove 'App Name' [--purge]
+  webapp list
+
+Shortcut:
+  webapp-create 'App Name' 'https://url.com' ['icon_url_or_path'] [browser] [--isolated]
+EOF
+}
+
 case "${1:-help}" in
     create)
         shift
@@ -98,17 +350,15 @@ case "${1:-help}" in
     list)
         list_webapps
         ;;
-    help|*)
-        echo "DWM Web App Manager"
-        echo ""
-        echo "Usage:"
-        echo "  webapp create 'App Name' 'https://url.com' 'icon_url' [browser]"
-        echo "  webapp remove 'App Name'"
-        echo "  webapp list"
-        echo ""
-        echo "Examples:"
-        echo "  webapp create 'Gmail' 'https://gmail.com' 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/gmail.png'"
-        echo "  webapp create 'GitHub' 'https://github.com' 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/github.png' firefox"
-        echo "  webapp remove 'Gmail'"
+    help|-h|--help)
+        usage
+        ;;
+    *)
+        if [[ $# -ge 2 && "${2:-}" != -* ]]; then
+            create_webapp "$@"
+        else
+            usage
+            [[ "${1:-}" == "help" ]] || exit 1
+        fi
         ;;
 esac

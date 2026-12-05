@@ -1,72 +1,23 @@
 # DWM-Sky Architecture
 
-## Repository
+## Source & Runtime Layout
 
-DWM source/project:
+- **Authoritative source repository:** `~/git-repos/dwm-sky` (`github.com/shadowskytech/dwm-sky`)
+- **Installed binary & helper scripts:** `/usr/local/bin/dwm` and `/usr/local/bin/*`
+- **Runtime data & fallback defaults:** `~/.local/share/dwm-sky`
+- **Live user configs (regular files, no Stow symlinks):** `~/.config/`
 
-`~/git-repos/dwm-sky`
+## Session Startup & Locking
 
-Dotfiles:
+- `~/.xprofile` (display manager) / `~/.xinitrc` (`startx`): session environment & portal bootstrap
+- `~/.local/share/dwm-sky/scripts/autostart.sh`:
+  - `xset s 300 30` + `xset dpms 480 480 480`
+  - `xsettingsd`, wallpaper (`feh`), `picom` (`xrender`, no blur), `dunst`, polkit agent, `nm-applet`, Polybar, `copyq`, `dex -a`
+  - `xss-lock -l -- dwm-lock` (idle lock, `loginctl lock-session`, and sleep-delay lock before suspend)
 
-`~/dotfiles/dwm`
+## Theme & Appearance
 
-GNU Stow target:
-
-`$HOME`
-
-## Runtime
-
-Active DWM binary:
-
-`/usr/local/bin/dwm`
-
-DWM runtime data:
-
-`~/.local/share/dwm-sky`
-
-User configuration:
-
-`~/.config/dwm-sky`
-
-## Theme
-
-Canonical theme database:
-
-`~/.config/dwm-sky/themes.toml`
-
-Global theme components:
-
-- DWM
-- Polybar
-- Rofi
-- terminals (Alacritty, Kitty, Ghostty)
-- GTK
-- Qt
-
-Mouse cursor is independent from global theme switching.
-
-## Appearance
-
-GTK:
-
-- GTK2: `~/.gtkrc-2.0`
-- GTK3: `~/.config/gtk-3.0/settings.ini`
-- GTK4: `~/.config/gtk-4.0/settings.ini`
-- GSettings color-scheme and gtk-theme when available
-
-Qt:
-
-- Qt6 uses qt6ct (`QT_QPA_PLATFORMTHEME=qt6ct`)
-- Qt5 is handled separately when required
-
-xsettingsd:
-
-Installed but intentionally inactive.
-
-## Generated Files
-
-Generated theme outputs (e.g. `active-theme.toml`, `active-theme.conf`, `colors.ini`, `theme-env.sh`) are runtime state and are not Stow-managed.
-
-## Legacy
-
-The Titus configuration is retained for reference/rollback but is not the active DWM-Sky configuration.
+- **Canonical theme database:** `~/.config/dwm-sky/themes.toml`
+- **Live reload:** `dwm` watches `~/.config/dwm-sky/` via `inotify` (`hotkeys.toml`, `themes.toml`, `window-rules.toml`) and triggers `theme-apply.sh` to update Polybar, Rofi, Alacritty, Kitty, Ghostty, and `theme-env.sh`.
+- **GTK / Cursor:** Managed directly in `~/.gtkrc-2.0`, `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini`, and `~/.config/xsettingsd/xsettingsd.conf` (e.g., via `nwg-look`).
+- **Qt:** `QT_QPA_PLATFORMTHEME=qt5ct:qt6ct` (`~/.config/qt6ct/qt6ct.conf`).

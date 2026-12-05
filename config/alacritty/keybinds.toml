@@ -4,7 +4,7 @@ bindings = [
   { key = "V", mods = "Super", action = "Paste" },
   { key = "S", mods = "Control|Shift", action = "Paste" },
   { key = "C", mods = "Super", action = "Copy" },
-  { key = "Insert", mods = "Shift", action = "PasteSelection" },
+  # { key = "Insert", mods = "Shift", action = "PasteSelection" }, # commented out: duplicates Shift+Insert Paste below
   # { key = "C", mods = "Control", action = "Copy" }, # commented out
   { key = "V", mods = "Control", action = "Paste" },
   { key = "Insert", mods = "Shift", action = "Paste" },
