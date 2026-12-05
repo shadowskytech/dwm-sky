@@ -1,672 +1,217 @@
-#!/bin/bash
-# ─────────────────────────────────────────────────────────
-# dwm-controlcenter — Rofi-based Control Center for dwm-sky
-# Launch with SUPER+F1 or run directly from a terminal.
-# Provides: system health checks, quick actions, keybind
-# viewer, appearance settings, and system info.
-# ─────────────────────────────────────────────────────────
+#!/usr/bin/env bash
+# dwm-controlcenter — Flat Rofi quick-menu for dwm-sky (SUPER+F1 or bar logo).
 set -euo pipefail
 
-# ── Paths ────────────────────────────────────────────────
-# Prefer installed location, fall back to repo checkout
-if [ -d "$HOME/.config/rofi/themes" ]; then
-    THEME_DIR="$HOME/.config/rofi/themes"
-elif [ -d "$HOME/.local/share/dwm-sky/config/rofi/themes" ]; then
-    THEME_DIR="$HOME/.local/share/dwm-sky/config/rofi/themes"
-else
-    THEME_DIR="$(cd "$(dirname "$0")/../config/rofi/themes" 2>/dev/null && pwd)" || THEME_DIR=""
+ROFI_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/rofi"
+POLYBAR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/polybar"
+CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/dwm-sky"
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/dwm-sky"
+BG_DIR="$HOME/Pictures/backgrounds"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+if ! command -v rofi >/dev/null 2>&1; then
+    echo "dwm-controlcenter: rofi is not installed." >&2
+    exit 1
 fi
 
-THEME_FILE="${THEME_DIR:+$THEME_DIR/controlcenter.rasi}"
-
-DWM_SKY_DIR="$HOME/.local/share/dwm-sky"
-POLYBAR_DIR="$HOME/.config/polybar"
-ROFI_DIR="$HOME/.config/rofi"
-BG_DIR="$HOME/Pictures/backgrounds"
-
-# ── Terminal detection ───────────────────────────────────
-detect_terminal() {
-    for t in ghostty alacritty kitty st xterm; do
-        if command -v "$t" &>/dev/null; then
-            echo "$t"
-            return
-        fi
-    done
-    echo "xterm"
-}
-
-TERM_CMD="$(detect_terminal)"
-
-spawn_terminal() {
-    case "$TERM_CMD" in
-        ghostty)    ghostty -e "$@" &  ;;
-        alacritty)  alacritty -e "$@" & ;;
-        kitty)      kitty "$@" &        ;;
-        *)          "$TERM_CMD" -e "$@" & ;;
-    esac
-}
-
-# ── Rofi helpers ─────────────────────────────────────────
-rofi_menu() {
-    local prompt="$1" mesg="${2:-}"
-    shift 2
-    local args=(-dmenu -i -p "$prompt" -theme "$THEME_FILE" -hover-select -me-select-entry "" -me-accept-entry "MousePrimary" -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary" -kb-row-left "" -kb-move-char-back "" -kb-custom-1 "Left")
-    [ -n "$mesg" ] && args+=(-mesg "$mesg")
-    local ret=0
-    rofi "${args[@]}" "$@" || ret=$?
-    # ret 0 = selected, 1 = escape/right-click, 10 = custom-1 (left arrow)
-    if [ "$ret" -eq 10 ] || [ "$ret" -eq 1 ]; then
-        return 1
+# Resolve controlcenter theme: user config -> installed data dir -> repo checkout
+THEME_FILE=""
+for dir in "$ROFI_DIR/themes" "$DATA_DIR/config/rofi/themes" "$SCRIPT_DIR/../config/rofi/themes"; do
+    if [ -f "$dir/controlcenter.rasi" ]; then
+        THEME_FILE="$dir/controlcenter.rasi"
+        break
     fi
-    return 0
-}
+done
 
 notify() {
-    if command -v notify-send &>/dev/null; then
-        notify-send -a "DWM Control Center" "$@" 2>/dev/null || true
+    command -v notify-send >/dev/null 2>&1 && notify-send -a "DWM Control Center" "$@" 2>/dev/null || true
+}
+
+menu() {
+    local prompt="$1" mesg="${2:-}"
+    local args=(
+        -dmenu -i -p "  $prompt"
+        -hover-select -me-select-entry "" -me-accept-entry "MousePrimary"
+        -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary"
+    )
+    [ -n "$THEME_FILE" ] && args+=(-theme "$THEME_FILE")
+    [ -n "$mesg" ] && args+=(-mesg "$mesg")
+    rofi "${args[@]}"
+}
+
+run_helper() {
+    local name="$1"
+    if command -v "$name" >/dev/null 2>&1; then
+        "$name" || true
+    elif [ -x "$SCRIPT_DIR/$name" ]; then
+        "$SCRIPT_DIR/$name" || true
+    else
+        notify "$name not found" --urgency=critical
+    fi
+}
+
+spawn_in_terminal() {
+    local term=""
+    for t in ghostty alacritty kitty st xterm; do
+        command -v "$t" >/dev/null 2>&1 && { term="$t"; break; }
+    done
+    [ -n "$term" ] || { notify "No supported terminal found" --urgency=critical; return 0; }
+    if [ "$term" = "kitty" ]; then
+        setsid kitty "$@" </dev/null >/dev/null 2>&1 &
+    else
+        setsid "$term" -e "$@" </dev/null >/dev/null 2>&1 &
+    fi
+}
+
+switch_theme() {
+    local themes_file="$CFG_DIR/themes.toml"
+    [ -f "$themes_file" ] || { notify "themes.toml not found" --urgency=critical; return 0; }
+
+    local themes=() current line chosen selected tmp
+    while IFS= read -r line; do
+        [[ "$line" =~ ^\[theme\.([a-zA-Z0-9_-]+)\] ]] && themes+=("${BASH_REMATCH[1]}")
+    done < "$themes_file"
+    [ "${#themes[@]}" -gt 0 ] || { notify "No themes found in themes.toml" --urgency=critical; return 0; }
+
+    current=$(awk '/^\[active\]/{f=1} f && /^theme[[:space:]]*=/{match($0,/"([^"]+)"/,a); print a[1]; exit}' "$themes_file")
+
+    local display=("  ← Back")
+    for t in "${themes[@]}"; do
+        [ "$t" = "$current" ] && display+=("  $t  (active)") || display+=("  $t")
+    done
+
+    chosen=$(printf '%s\n' "${display[@]}" | menu "Select Theme" "Active: ${current:-unset} · Esc / Right-click to go back") || return 1
+    [[ "$chosen" == *"← Back"* ]] && return 1
+
+    selected="${chosen#"${chosen%%[![:space:]]*}"}"
+    selected="${selected%%[[:space:]]*}"
+    [ -z "$selected" ] || [ "$selected" = "$current" ] && return 0
+
+    tmp=$(mktemp "${themes_file}.tmp.XXXXXX")
+    if awk -v new="$selected" '/^\[active\]/{f=1} f && /^theme[[:space:]]*=/{sub(/"[^"]*"/,"\"" new "\""); f=0} {print}' "$themes_file" > "$tmp" \
+        && cat "$tmp" > "$themes_file"; then
+        rm -f "$tmp"
+        local appearance_apply="$DATA_DIR/scripts/global-appearance-apply.sh"
+        [ -x "$appearance_apply" ] && "$appearance_apply" >/dev/null 2>&1 || true
+        notify "Theme: $selected" "Applying…"
+    else
+        rm -f "$tmp"
+        notify "Could not update themes.toml" --urgency=critical
     fi
 }
 
 randomize_wallpaper() {
-    if [ ! -d "$BG_DIR" ]; then
-        notify "No wallpapers directory: $BG_DIR" --urgency=critical
-        return 0
-    fi
+    [ -d "$BG_DIR" ] || { notify "Wallpaper folder not found: $BG_DIR" --urgency=critical; return 0; }
     local pick
     pick=$(find "$BG_DIR" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) 2>/dev/null | shuf -n 1 || true)
-    if [ -z "$pick" ]; then
-        notify "No image files found in $BG_DIR" --urgency=critical
-        return 0
-    fi
+    [ -n "$pick" ] || { notify "No images found in $BG_DIR" --urgency=critical; return 0; }
     if feh --bg-fill "$pick" >/dev/null 2>&1; then
-        notify "Wallpaper randomized" "${pick##*/}"
+        notify "Wallpaper updated" "${pick##*/}"
     else
         notify "Failed to set wallpaper" "${pick##*/}" --urgency=critical
     fi
 }
 
-# ═════════════════════════════════════════════════════════
-# HEALTH CHECK MODULE
-# ═════════════════════════════════════════════════════════
-
-run_health_check() {
-    local pass=0 fail=0 passed_lines=() failed_lines=()
-
-    # -- helper: check if a command exists --
-    _cmd() {
-        if command -v "$1" &>/dev/null; then
-            passed_lines+=("✓  $1")
-            pass=$((pass + 1))
-        else
-            failed_lines+=("<span color='#bf616a'>✗  $1  (missing)</span>")
-            fail=$((fail + 1))
-        fi
-    }
-
-    # -- helper: check if a package is installed --
-    _pkg() {
-        if pacman -Qi "$1" &>/dev/null; then
-            passed_lines+=("✓  $1")
-            pass=$((pass + 1))
-        else
-            failed_lines+=("<span color='#bf616a'>✗  $1  (not installed)</span>")
-            fail=$((fail + 1))
-        fi
-    }
-
-    # -- helper: check if a font is present --
-    _font() {
-        local result
-        result=$(fc-list : family 2>/dev/null || true)
-        local lower="${result,,}"
-        local query="${1,,}"
-        if [[ "$lower" == *"$query"* ]]; then
-            passed_lines+=("✓  $1")
-            pass=$((pass + 1))
-        else
-            failed_lines+=("<span color='#bf616a'>✗  $1  (not found)</span>")
-            fail=$((fail + 1))
-        fi
-    }
-
-    # -- helper: check if a process is running --
-    _proc() {
-        if pgrep -x "$1" &>/dev/null; then
-            passed_lines+=("✓  $1  (running)")
-            pass=$((pass + 1))
-        else
-            failed_lines+=("<span color='#bf616a'>✗  $1  (not running)</span>")
-            fail=$((fail + 1))
-        fi
-    }
-
-    # -- helper: check if a file/dir exists --
-    _path() {
-        if [ -e "$1" ]; then
-            passed_lines+=("✓  $1")
-            pass=$((pass + 1))
-        else
-            failed_lines+=("<span color='#bf616a'>✗  $1  (missing)</span>")
-            fail=$((fail + 1))
-        fi
-    }
-
-    # ── Build & Xorg dependencies ────────────────────────
-    _cmd cc
-    _cmd make
-    if command -v pacman &>/dev/null; then
-        for p in libx11 libxft libxinerama imlib2 libxcb freetype2 fontconfig; do
-            _pkg "$p"
-        done
-
-        # ── Xorg / Xlibre ─────────────────────────────────────
-        # Detect Xlibre by any installed xlibre-* package (server, drivers, etc.)
-        if pacman -Qq 2>/dev/null | grep -q '^xlibre'; then
-            local xlibre_pkg
-            xlibre_pkg=$(pacman -Qq 2>/dev/null | grep '^xlibre' | head -1)
-            passed_lines+=("✓  Xlibre detected ($xlibre_pkg)")
-            pass=$((pass + 1))
-        elif pacman -Qi xorg-server &>/dev/null; then
-            passed_lines+=("✓  xorg-server")
-            pass=$((pass + 1))
-        else
-            failed_lines+=("<span color='#bf616a'>✗  xorg-server or xlibre  (not installed)</span>")
-            fail=$((fail + 1))
-        fi
-        for p in xorg-xinit xorg-xrandr xorg-xset xorg-xsetroot; do
-            _pkg "$p"
-        done
-    fi
-
-    # ── Core Runtime ─────────────────────────────────────
-    _cmd rofi
-    _cmd picom
-    _cmd dunst
-    _cmd feh
-    _cmd flameshot
-    _cmd dex
-    _cmd amixer
-    _cmd polybar
-    _cmd slock
-    _cmd xss-lock
-    _cmd brightnessctl
-
-    # ── Terminal Emulators ───────────────────────────────
-    local term_ok=0
-    for t in ghostty alacritty kitty st; do
-        if command -v "$t" &>/dev/null; then
-            passed_lines+=("✓  $t")
-            pass=$((pass + 1)); term_ok=$((term_ok + 1))
-        fi
-    done
-    if [ "$term_ok" -eq 0 ]; then
-        failed_lines+=("<span color='#bf616a'>✗  No supported terminal found</span>")
-        fail=$((fail + 1))
-    fi
-
-    # ── Fonts ────────────────────────────────────────────
-    _font "MesloLGS Nerd"
-    _font "Noto Color Emoji"
-
-    # ── Running Services ─────────────────────────────────
-    _proc picom
-    _proc dunst
-    _proc polybar
-    _proc xss-lock
-    if systemctl is-active --quiet NetworkManager 2>/dev/null; then
-        passed_lines+=("✓  NetworkManager  (active)")
-        pass=$((pass + 1))
-    else
-        failed_lines+=("<span color='#bf616a'>✗  NetworkManager  (inactive)</span>")
-        fail=$((fail + 1))
-    fi
-
-    # ── Session & Config Files ───────────────────────────
-    _path /usr/share/xsessions/dwm.desktop
-    _path "$HOME/.xinitrc"
-    _path "$POLYBAR_DIR"
-    _path "$ROFI_DIR"
-    _path "$BG_DIR"
-
-    # ── Display results (failed first, then passed) ──────
-    local total=$((pass + fail))
-    local summary="$pass/$total checks passed"
-    [ "$fail" -gt 0 ] && summary="$summary  ·  <span color='#bf616a'>$fail issues found</span>"
-
-    local all_lines=("  ← Back")
-    if [ "${#failed_lines[@]}" -gt 0 ]; then
-        all_lines+=("─── Failed ───")
-        all_lines+=("${failed_lines[@]}")
-    fi
-    if [ "${#passed_lines[@]}" -gt 0 ]; then
-        all_lines+=("─── Passed ───")
-        all_lines+=("${passed_lines[@]}")
-    fi
-
-    while true; do
-        local chosen
-        chosen=$(printf '%s\n' "${all_lines[@]}" | rofi_menu "  System Health" "$summary  ·  Esc / Right-click / ← Back" -no-custom -markup-rows) || break
-
-        [[ "$chosen" == *"← Back"* ]] && break
-
-        # If user selected a failing item, offer to run install.sh
-        if [[ "$chosen" == *"✗"* ]]; then
-            local action
-            action=$(printf '%s\n' "  ← Back" "Run install.sh (auto-fix)" "Run check-deps.sh (details)" \
-                | rofi_menu "  Fix" "Selected: $chosen") || continue
-            case "$action" in
-                *"← Back"*)         continue ;;
-                "Run install.sh"*)  spawn_terminal bash -c "cd '$DWM_SKY_DIR' 2>/dev/null || cd '$(dirname "$0")/..'; bash install.sh; echo 'Press Enter to close'; read" ;;
-                "Run check-deps"*)  spawn_terminal bash -c "cd '$DWM_SKY_DIR' 2>/dev/null || cd '$(dirname "$0")/..'; bash scripts/check-deps.sh; echo 'Press Enter to close'; read" ;;
-            esac
-        fi
-    done
-}
-
-# ═════════════════════════════════════════════════════════
-# QUICK ACTIONS MODULE
-# ═════════════════════════════════════════════════════════
-
-validate_toml_configs() {
-    local cfg_dir="${XDG_CONFIG_HOME:-$HOME/.config}/dwm-sky"
-    if ! command -v python3 &>/dev/null; then
-        notify "python3 is required to validate TOML configs" --urgency=critical
-        return
-    fi
-
-    local results=()
-    local has_err=0
-    local f path out
-    for f in hotkeys.toml themes.toml window-rules.toml; do
-        path="$cfg_dir/$f"
-        if [ ! -f "$path" ]; then
-            results+=("<span color='#ebcb8b'>○  $f — not found (using defaults)</span>")
-            continue
-        fi
-        if out=$(python3 - "$path" "$f" 2>&1 <<'PY'
+validate_configs() {
+    command -v python3 >/dev/null 2>&1 || { notify "python3 is required to validate configs" --urgency=critical; return 0; }
+    local out
+    if out=$(python3 - "$CFG_DIR" 2>&1 <<'PY'
 import pathlib, sys, tomllib
 
-path, name = sys.argv[1], sys.argv[2]
-data = tomllib.loads(pathlib.Path(path).read_text())
-if name == "hotkeys.toml":
-    keys = data.get("keys") or data.get("vars", {}).get("keys", [])
-    print(f"{len(keys)} keybinds")
-elif name == "themes.toml":
-    active = data.get("active", {}).get("theme", "unset")
-    print(f"active: {active}")
-elif name == "window-rules.toml":
-    rules = data.get("rules", [])
-    print(f"{len(rules)} rules")
+cfg = pathlib.Path(sys.argv[1])
+summary, errs = [], []
+for name in ("hotkeys.toml", "themes.toml", "window-rules.toml"):
+    p = cfg / name
+    if not p.is_file():
+        continue
+    try:
+        data = tomllib.loads(p.read_text())
+    except Exception as exc:
+        errs.append(f"{name}: {exc}")
+        continue
+    if name == "hotkeys.toml":
+        keys = data.get("keys") or data.get("vars", {}).get("keys", [])
+        summary.append(f"hotkeys: {len(keys)}")
+    elif name == "themes.toml":
+        summary.append(f"theme: {data.get('active', {}).get('theme', 'unset')}")
+    elif name == "window-rules.toml":
+        summary.append(f"rules: {len(data.get('rules', []))}")
+
+if errs:
+    print("\n".join(errs))
+    sys.exit(1)
+print(" · ".join(summary) if summary else "No TOML configs found in ~/.config/dwm-sky")
 PY
-        ); then
-            results+=("<span color='#a3be8c'>✓  $f ($out)</span>")
-        else
-            has_err=1
-            out="${out##*$'\n'}"
-            out="${out//&/&amp;}"
-            out="${out//</&lt;}"
-            out="${out//>/&gt;}"
-            results+=("<span color='#bf616a'>✗  $f: $out</span>")
-        fi
-    done
-
-    local summary
-    if [ "$has_err" -eq 0 ]; then
-        summary="All present TOML configs are valid"
-        notify "TOML Config Check" "$summary"
+    ); then
+        notify "TOML Configs Valid" "$out"
     else
-        summary="Syntax errors found — check lines marked ✗"
-        notify "TOML Config Check" "$summary" --urgency=critical
+        notify "TOML Config Error" "$out" --urgency=critical
     fi
-
-    printf '%s\n' "  ← Back" "${results[@]}" | rofi_menu "  Config Check" "$summary  ·  Esc / Right-click / ← Back" -no-custom -markup-rows >/dev/null || true
 }
 
-run_quick_actions() {
-    local items=(
-        "  ← Back"
-        "  Wi-Fi Networks"
-        "  Validate Configs (TOML)"
-        "  Restart Picom"
-        "  Restart Dunst"
-        "  Restart Polybar"
-        "  Reload Wallpaper"
-        "  Toggle Compositor"
-        "  Restart NetworkManager"
-        "  Run Dependency Check"
-        "  Install Missing Deps"
-    )
-
-    while true; do
-    local chosen
-    chosen=$(printf '%s\n' "${items[@]}" | rofi_menu "  Quick Actions" "Esc / Right-click / ← Back") || break
-
-    case "$chosen" in
-        *"← Back"*)
-            break
-            ;;
-        *"Wi-Fi Networks"*)
-            if command -v dwm-wifi &>/dev/null; then
-                dwm-wifi || true
-            else
-                local wf
-                wf="$(dirname "$0")/dwm-wifi"
-                if [ -x "$wf" ]; then
-                    "$wf" || true
-                else
-                    notify "dwm-wifi not found" --urgency=critical
-                fi
-            fi
-            ;;
-        *"Validate Configs"*)
-            validate_toml_configs
-            ;;
-        *"Restart Picom"*)
-            pkill -x picom 2>/dev/null || true
-            sleep 0.3
-            setsid picom -b </dev/null >/dev/null 2>&1 &
-            notify "Picom restarted"
-            ;;
-        *"Restart Dunst"*)
-            pkill -x dunst 2>/dev/null || true
-            sleep 0.3
-            setsid dunst </dev/null >/dev/null 2>&1 &
-            notify "Dunst restarted"
-            ;;
-        *"Restart Polybar"*)
-            if [ -x "$POLYBAR_DIR/launch.sh" ]; then
-                setsid "$POLYBAR_DIR/launch.sh" </dev/null >/dev/null 2>&1 &
-                notify "Polybar restarted"
-            else
-                notify "Polybar launch.sh not found" --urgency=critical
-            fi
-            ;;
-        *"Reload Wallpaper"*)
-            randomize_wallpaper
-            ;;
-        *"Toggle Compositor"*)
-            if pgrep -x picom &>/dev/null; then
-                pkill -x picom 2>/dev/null || true
-                notify "Compositor stopped"
-            else
-                setsid picom -b </dev/null >/dev/null 2>&1 &
-                notify "Compositor started"
-            fi
-            ;;
-        *"Restart NetworkManager"*)
-            spawn_terminal bash -c "sudo systemctl restart NetworkManager && echo 'NetworkManager restarted'; sleep 2"
-            ;;
-        *"Run Dependency Check"*)
-            spawn_terminal bash -c "cd '$DWM_SKY_DIR' 2>/dev/null || cd '$(dirname "$0")/..'; bash scripts/check-deps.sh; echo; echo 'Press Enter to close'; read"
-            ;;
-        *"Install Missing Deps"*)
-            spawn_terminal bash -c "cd '$DWM_SKY_DIR' 2>/dev/null || cd '$(dirname "$0")/..'; bash install.sh; echo; echo 'Press Enter to close'; read"
-            ;;
-    esac
-    done
+run_system_check() {
+    local check="$DATA_DIR/scripts/check-deps.sh"
+    [ -f "$check" ] || check="$SCRIPT_DIR/check-deps.sh"
+    [ -f "$check" ] || { notify "check-deps.sh not found" --urgency=critical; return 0; }
+    spawn_in_terminal bash -c "bash '$check'; echo; echo 'Press Enter to close'; read -r"
 }
 
-# ═════════════════════════════════════════════════════════
-# THEME SELECT MODULE
-# ═════════════════════════════════════════════════════════
-
-run_theme_select() {
-    local themes_file="$HOME/.config/dwm-sky/themes.toml"
-
-    if [ ! -f "$themes_file" ]; then
-        notify "themes.toml not found" --urgency=critical
-        return
-    fi
-
-    # Read available theme names from [theme.xxx] headers
-    local themes=()
-    while IFS= read -r line; do
-        if [[ "$line" =~ ^\[theme\.([a-zA-Z0-9_-]+)\] ]]; then
-            themes+=("${BASH_REMATCH[1]}")
-        fi
-    done < "$themes_file"
-
-    if [ "${#themes[@]}" -eq 0 ]; then
-        notify "No themes found in themes.toml" --urgency=critical
-        return
-    fi
-
-    # Get current active theme
-    local current
-    current=$(awk '/^\[active\]/{found=1} found && /^theme[[:space:]]*=/{match($0,/"([^"]+)"/,a); print a[1]; exit}' "$themes_file")
-
-    # Build display list (mark active theme)
-    local display=("  ← Back")
-    for t in "${themes[@]}"; do
-        if [ "$t" = "$current" ]; then
-            display+=("  $t  (active)")
-        else
-            display+=("  $t")
-        fi
-    done
-
-    local chosen
-    chosen=$(printf '%s\n' "${display[@]}" | rofi_menu "  Select Theme" "Current: $current · Esc / Right-click / ← Back") || return
-
-    [[ "$chosen" == *"← Back"* ]] && return
-
-    # Extract theme name (strip icon prefix and status suffix)
-    local selected
-    selected=$(echo "$chosen" | sed 's/^[[:space:]]*//' | awk '{print $1}')
-
-    [ "$selected" = "$current" ] && return
-
-    # Update the canonical file in place so a Stow symlink remains intact.
-    local themes_tmp
-    themes_tmp=$(mktemp "${themes_file}.tmp.XXXXXX")
-    if ! awk -v new="$selected" '
-        /^\[active\]/{found=1}
-        found && /^theme[[:space:]]*=/{sub(/"[^"]*"/, "\"" new "\""); found=0}
-        {print}
-    ' "$themes_file" > "$themes_tmp"; then
-        rm -f "$themes_tmp"
-        notify "Could not update themes.toml" --urgency=critical
-        return
-    fi
-    if ! cat "$themes_tmp" > "$themes_file"; then
-        rm -f "$themes_tmp"
-        notify "Could not update themes.toml" --urgency=critical
-        return
-    fi
-    rm -f "$themes_tmp"
-
-    # Closing the canonical file triggers DWM's existing inotify reload path,
-    # which applies DWM/Polybar/Rofi/terminal behavior.
-
-    # Apply only the optional GTK/Qt integration; this does not replace
-    # theme-apply.sh and does not touch cursor or icon settings.
-    local appearance_apply="$HOME/.local/share/dwm-sky/scripts/global-appearance-apply.sh"
-    if [ -x "$appearance_apply" ]; then
-        "$appearance_apply" >/dev/null 2>&1 || \
-            notify "Theme applied; GTK/Qt integration reported an issue"
-    fi
-
-    notify "Theme: $selected" "Applying…"
-}
-
-# ═════════════════════════════════════════════════════════
-# APPEARANCE MODULE
-# ═════════════════════════════════════════════════════════
-
-run_appearance() {
-    local items=(
-        "  ← Back"
-        "  Select Theme"
-        "  Randomize Wallpaper"
-        "  Open Wallpaper Folder"
-        "  Edit Polybar Config"
-        "  GTK Theme Settings"
-    )
-
-    while true; do
-    local chosen
-    chosen=$(printf '%s\n' "${items[@]}" | rofi_menu "  Appearance" "Esc / Right-click / ← Back") || break
-
-    case "$chosen" in
-        *"← Back"*)
-            break
-            ;;
-        *"Select Theme"*)
-            run_theme_select
-            ;;
-        *"Randomize Wallpaper"*)
-            randomize_wallpaper
-            ;;
-        *"Open Wallpaper Folder"*)
-            if [ -d "$BG_DIR" ]; then
-                setsid xdg-open "$BG_DIR" </dev/null >/dev/null 2>&1 &
-            else
-                notify "Wallpaper folder not found: $BG_DIR" --urgency=critical
-            fi
-            ;;
-        *"Edit Polybar Config"*)
-            local cfg="$POLYBAR_DIR/themes/minimal/config.ini"
-            if ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && [ -f "$POLYBAR_DIR/themes/minimal/laptop-config.ini" ]; then
-                cfg="$POLYBAR_DIR/themes/minimal/laptop-config.ini"
-            fi
-            if [ -f "$cfg" ]; then
-                setsid xdg-open "$cfg" </dev/null >/dev/null 2>&1 &
-            else
-                notify "Polybar config not found" --urgency=critical
-            fi
-            ;;
-        *"GTK Theme Settings"*)
-            if command -v nwg-look &>/dev/null; then
-                setsid nwg-look </dev/null >/dev/null 2>&1 &
-            else
-                notify "nwg-look is not installed" --urgency=critical
-            fi
-            ;;
-    esac
-    done
-}
-
-# ═════════════════════════════════════════════════════════
-# SYSTEM INFO MODULE
-# ═════════════════════════════════════════════════════════
-
-run_system_info() {
-    local info_lines=()
-
-    # DWM version (dwm -v prints version then exits 1)
-    local dwm_ver
-    dwm_ver="$(dwm -v 2>&1 || true)"
-    dwm_ver="${dwm_ver%%$'\n'*}"
-    dwm_ver="${dwm_ver:-dwm (version unknown)}"
-    info_lines+=("DWM:  $dwm_ver")
-
-    # Kernel
-    info_lines+=("Kernel:  $(uname -sr)")
-
-    # Hostname
-    info_lines+=("Host:  $(hostname)")
-
-    # Uptime
-    info_lines+=("Uptime:  $(uptime -p 2>/dev/null | sed 's/up //')")
-
-    # Terminal
-    info_lines+=("Terminal:  $TERM_CMD")
-
-    # Compositor
-    if pgrep -x picom &>/dev/null; then
-        info_lines+=("Compositor:  picom (active)")
+launch_gui() {
+    local app="$1"
+    if command -v "$app" >/dev/null 2>&1; then
+        setsid "$app" </dev/null >/dev/null 2>&1 &
     else
-        info_lines+=("Compositor:  none")
+        notify "$app is not installed" --urgency=critical
     fi
-
-    # Audio server
-    if pgrep -x pipewire &>/dev/null; then
-        info_lines+=("Audio:  PipeWire")
-    elif pgrep -x pulseaudio &>/dev/null; then
-        info_lines+=("Audio:  PulseAudio")
-    else
-        info_lines+=("Audio:  unknown")
-    fi
-
-    # Current wallpaper
-    if [ -f "$HOME/.fehbg" ]; then
-        local wp
-        wp=$(command grep -oP "(?<=').*(?=')" "$HOME/.fehbg" 2>/dev/null | tail -1) || wp="unknown"
-        info_lines+=("Wallpaper:  ${wp##*/}")
-    fi
-
-    # Display
-    if command -v xrandr &>/dev/null; then
-        local monitors
-        monitors=$(xrandr --query 2>/dev/null | command grep -c " connected") || monitors=0
-        info_lines+=("Monitors:  $monitors")
-    fi
-
-    printf '%s\n' "  ← Back" "${info_lines[@]}" | rofi_menu "  System Info" "Esc / Right-click / ← Back" -no-custom >/dev/null || true
 }
 
-# ═════════════════════════════════════════════════════════
-# MAIN MENU
-# ═════════════════════════════════════════════════════════
-
-main_menu() {
+main() {
     local items=(
-        "  System Health"
-        "  Quick Actions"
-        "  Keybindings"
-        "  Appearance"
-        "  System Info"
+        "󰸌  Switch Theme"
+        "󰤨  Wi-Fi Networks"
+        "󰌌  Keybindings"
+        "󰸉  Random Wallpaper"
+        "󰕾  Audio Settings"
+        "󰏘  GTK Appearance"
+        "󱓞  Toggle Compositor"
+        "󰑐  Restart Polybar"
+        "󰒓  Validate Configs"
+        "󰋗  System Check (Terminal)"
     )
 
     while true; do
         local chosen
-        chosen=$(printf '%s\n' "${items[@]}" | rofi_menu "  DWM Control Center" "dwm-sky · SUPER+F1") || break
+        chosen=$(printf '%s\n' "${items[@]}" | menu "DWM Control Center" "SUPER+F1 · Click or type · Esc / Right-click to close") || exit 0
 
         case "$chosen" in
-            *"System Health"*)  run_health_check   ;;
-            *"Quick Actions"*)  run_quick_actions   ;;
-            *"Keybindings"*)
-                if command -v dwm-keybinds &>/dev/null; then
-                    dwm-keybinds || true
+            *"Switch Theme"*)      switch_theme || continue ;;
+            *"Wi-Fi Networks"*)    run_helper dwm-wifi ;;
+            *"Keybindings"*)       run_helper dwm-keybinds ;;
+            *"Random Wallpaper"*)  randomize_wallpaper ;;
+            *"Audio Settings"*)    launch_gui pavucontrol ;;
+            *"GTK Appearance"*)    launch_gui nwg-look ;;
+            *"Toggle Compositor"*)
+                if pgrep -x picom >/dev/null 2>&1; then
+                    pkill -x picom 2>/dev/null || true
+                    notify "Compositor stopped"
                 else
-                    # Try repo-local copy
-                    local kb
-                    kb="$(dirname "$0")/dwm-keybinds"
-                    if [ -x "$kb" ]; then
-                        "$kb" || true
-                    else
-                        notify "dwm-keybinds not found" --urgency=critical
-                    fi
+                    setsid picom -b </dev/null >/dev/null 2>&1 &
+                    notify "Compositor started"
                 fi
                 ;;
-            *"Appearance"*)     run_appearance      ;;
-            *"System Info"*)    run_system_info     ;;
-            *)                  break               ;;
+            *"Restart Polybar"*)
+                if [ -x "$POLYBAR_DIR/launch.sh" ]; then
+                    setsid "$POLYBAR_DIR/launch.sh" </dev/null >/dev/null 2>&1 &
+                    notify "Polybar restarted"
+                else
+                    notify "Polybar launch.sh not found" --urgency=critical
+                fi
+                ;;
+            *"Validate Configs"*)  validate_configs ;;
+            *"System Check"*)      run_system_check ;;
         esac
+        break
     done
 }
 
-# ── Preflight: make sure rofi and theme exist ────────────
-if ! command -v rofi &>/dev/null; then
-    echo "Error: rofi is not installed." >&2
-    exit 1
-fi
-
-if [ ! -f "$THEME_FILE" ]; then
-    # Fall back to running without a custom theme
-    THEME_FILE=""
-    rofi_menu() {
-        local prompt="$1" mesg="${2:-}"
-        shift 2
-        local args=(-dmenu -i -p "$prompt" -hover-select -me-select-entry "" -me-accept-entry "MousePrimary" -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary" -kb-row-left "" -kb-move-char-back "" -kb-custom-1 "Left")
-        [ -n "$mesg" ] && args+=(-mesg "$mesg")
-        local ret=0
-        rofi "${args[@]}" "$@" || ret=$?
-        if [ "$ret" -eq 10 ] || [ "$ret" -eq 1 ]; then
-            return 1
-        fi
-        return 0
-    }
-fi
-
-main_menu
+main
