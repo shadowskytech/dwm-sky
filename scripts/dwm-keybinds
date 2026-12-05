@@ -67,9 +67,18 @@ parse_markdown() {
     ' "$KEYBINDS_MD"
 }
 
+parse_err_file="$(mktemp)"
+trap 'rm -f "$parse_err_file"' EXIT
+
 bindings=""
 if [[ -n "$toml_file" ]] && command -v python3 >/dev/null 2>&1; then
-    bindings="$(parse_toml "$toml_file" 2>/dev/null || true)"
+    if ! bindings="$(parse_toml "$toml_file" 2>"$parse_err_file")"; then
+        err_msg="$(tail -n 1 "$parse_err_file")"
+        if command -v notify-send >/dev/null 2>&1; then
+            notify-send -u critical "dwm-keybinds: invalid $(basename "$toml_file")" "${err_msg:-Check TOML syntax}" 2>/dev/null || true
+        fi
+        bindings=""
+    fi
 fi
 
 if [[ -z "$bindings" && -f "$KEYBINDS_MD" ]]; then

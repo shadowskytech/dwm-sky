@@ -244,8 +244,64 @@ run_health_check() {
 # QUICK ACTIONS MODULE
 # ═════════════════════════════════════════════════════════
 
+validate_toml_configs() {
+    local cfg_dir="${XDG_CONFIG_HOME:-$HOME/.config}/dwm-sky"
+    if ! command -v python3 &>/dev/null; then
+        notify "python3 is required to validate TOML configs" --urgency=critical
+        return
+    fi
+
+    local results=()
+    local has_err=0
+    local f path out
+    for f in hotkeys.toml themes.toml window-rules.toml; do
+        path="$cfg_dir/$f"
+        if [ ! -f "$path" ]; then
+            results+=("<span color='#ebcb8b'>○  $f — not found (using defaults)</span>")
+            continue
+        fi
+        if out=$(python3 - "$path" "$f" 2>&1 <<'PY'
+import pathlib, sys, tomllib
+
+path, name = sys.argv[1], sys.argv[2]
+data = tomllib.loads(pathlib.Path(path).read_text())
+if name == "hotkeys.toml":
+    keys = data.get("keys") or data.get("vars", {}).get("keys", [])
+    print(f"{len(keys)} keybinds")
+elif name == "themes.toml":
+    active = data.get("active", {}).get("theme", "unset")
+    print(f"active: {active}")
+elif name == "window-rules.toml":
+    rules = data.get("rules", [])
+    print(f"{len(rules)} rules")
+PY
+        ); then
+            results+=("<span color='#a3be8c'>✓  $f ($out)</span>")
+        else
+            has_err=1
+            out="${out##*$'\n'}"
+            out="${out//&/&amp;}"
+            out="${out//</&lt;}"
+            out="${out//>/&gt;}"
+            results+=("<span color='#bf616a'>✗  $f: $out</span>")
+        fi
+    done
+
+    local summary
+    if [ "$has_err" -eq 0 ]; then
+        summary="All present TOML configs are valid"
+        notify "TOML Config Check" "$summary"
+    else
+        summary="Syntax errors found — check lines marked ✗"
+        notify "TOML Config Check" "$summary" --urgency=critical
+    fi
+
+    printf '%s\n' "${results[@]}" | rofi_menu "  Config Check" "$summary" -no-custom -markup-rows || true
+}
+
 run_quick_actions() {
     local items=(
+        "  Validate Configs (TOML)"
         "  Restart Picom"
         "  Restart Dunst"
         "  Restart Polybar"
@@ -261,6 +317,9 @@ run_quick_actions() {
     chosen=$(printf '%s\n' "${items[@]}" | rofi_menu "  Quick Actions" "Esc / ← to go back") || break
 
     case "$chosen" in
+        *"Validate Configs"*)
+            validate_toml_configs
+            ;;
         *"Restart Picom"*)
             pkill picom 2>/dev/null || true
             sleep 0.3
