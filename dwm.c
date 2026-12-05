@@ -4214,27 +4214,12 @@ view(const Arg *arg)
 	}
 
 	/* If the requested tags are already the active tagset on this monitor,
-	 * we may still need to update EWMH/focus/warp if we crossed monitors */
+	 * we may still need to update EWMH/focus if we crossed monitors */
 	if ((arg->ui & TAGMASK) == selmon->tagset[selmon->seltags]) {
 		if (targetmon) {
-			/* We switched monitors — update focus, warp, and EWMH */
+			/* We switched monitors — update focus and EWMH without warping pointer */
 			arrange(selmon);
 			focus(NULL);
-			{
-				int found = 0;
-				for (Client *c = selmon->clients; c; c = c->next) {
-					if ((c->tags & arg->ui) && ISVISIBLE(c)) {
-					    focus(c);
-					    if (cursorwarp)
-					        XWarpPointer(dpy, None, c->win, 0, 0, 0, 0, c->w / 2, c->h / 2);
-					    found = 1;
-					    break;
-					}
-				}
-				if (!found && cursorwarp)
-					XWarpPointer(dpy, None, root, 0, 0, 0, 0,
-						selmon->mx + selmon->mw / 2, selmon->my + selmon->mh / 2);
-			}
 			updatecurrentdesktop();
 		}
 		return;
@@ -4268,22 +4253,6 @@ view(const Arg *arg)
 
 	arrange(selmon);
 	focus(NULL);
-
-	{
-		int found = 0;
-		for (Client *c = selmon->clients; c; c = c->next) {
-			if ((c->tags & arg->ui) && ISVISIBLE(c)) {
-			    focus(c);
-			    if (cursorwarp)
-			        XWarpPointer(dpy, None, c->win, 0, 0, 0, 0, c->w / 2, c->h / 2);
-			    found = 1;
-			    break;
-			}
-		}
-		if (!found && cursorwarp)
-			XWarpPointer(dpy, None, root, 0, 0, 0, 0,
-				selmon->mx + selmon->mw / 2, selmon->my + selmon->mh / 2);
-	}
 	updatecurrentdesktop();
 }
 
