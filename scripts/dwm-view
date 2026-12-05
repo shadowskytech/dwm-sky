@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# dwm-view — Switch dwm tag via EWMH _NET_CURRENT_DESKTOP (0-based index)
+set -euo pipefail
+
+idx="${1:-}"
+if ! [[ "$idx" =~ ^[0-8]$ ]]; then
+    echo "usage: dwm-view <0..8>" >&2
+    exit 1
+fi
+
+if command -v xdotool >/dev/null 2>&1; then
+    exec xdotool set_desktop "$idx"
+fi
+
+exec python3 - "$idx" <<'PY'
+import ctypes, ctypes.util, sys
+
+idx = int(sys.argv[1])
+lib = ctypes.util.find_library("X11")
+if not lib:
+    sys.exit(1)
+x11 = ctypes.cdll.LoadLibrary(lib)
+
+class XClientMessageEvent(ctypes.Structure):
+    _fields_ = [
+        ("type", ctypes.c_int),
+        ("serial", ctypes.c_ulong),
+        ("send_event", ctypes.c_int),
+        ("display", ctypes.c_void_p),
+        ("window", ctypes.c_ulong),
+        ("message_type", ctypes.c_ulong),
+        ("format", ctypes.c_int),
+        ("l", ctypes.c_long * 5),
+    ]
+
+x11.XOpenDisplay.restype = ctypes.c_void_p
+x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+x11.XDefaultRootWindow.restype = ctypes.c_ulong
+x11.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+x11.XInternAtom.restype = ctypes.c_ulong
+
+dpy = x11.XOpenDisplay(None)
+if not dpy:
+    sys.exit(1)
+root = x11.XDefaultRootWindow(dpy)
+atom = x11.XInternAtom(dpy, b"_NET_CURRENT_DESKTOP", False)
+
+ev = XClientMessageEvent()
+ev.type = 33  # ClientMessage
+ev.display = dpy
+ev.window = root
+ev.message_type = atom
+ev.format = 32
+ev.l[0] = idx
+ev.l[1] = 0
+
+# SubstructureRedirectMask (1<<20) | SubstructureNotifyMask (1<<19)
+x11.XSendEvent(dpy, root, False, (1 << 20) | (1 << 19), ctypes.byref(ev))
+x11.XFlush(dpy)
+x11.XCloseDisplay(dpy)
+PY

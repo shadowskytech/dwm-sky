@@ -739,8 +739,18 @@ void
 clientmessage(XEvent *e)
 {
 	XClientMessageEvent *cme = &e->xclient;
-	Client *c = wintoclient(cme->window);
+	Client *c;
 
+	if (cme->window == root && cme->message_type == netatom[NetCurrentDesktop]) {
+		long desktop = cme->data.l[0];
+		if (desktop >= 0 && desktop < TAGSLENGTH) {
+			Arg a = { .ui = 1U << desktop };
+			view(&a);
+		}
+		return;
+	}
+
+	c = wintoclient(cme->window);
 	if (!c)
 		return;
 	if (cme->message_type == netatom[NetWMState]) {
