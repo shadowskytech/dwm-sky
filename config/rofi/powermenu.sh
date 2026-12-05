@@ -12,9 +12,9 @@ rofi_menu() {
         -theme-str "
             window { location: center; anchor: center; width: 240px; height: ${height}; border: 2px; border-color: #88C0D0; border-radius: 6px; padding: 8px; }
             mainbox { margin: 0; spacing: 6px; children: [ inputbar, listview ]; }
-            inputbar { children: [ prompt ]; margin: 0 0 4px 0; }
+            inputbar { children: [ prompt ]; margin: 0 0 4px 0; padding: 0; border: 0; background-color: transparent; }
             prompt { font: \"MesloLGS Nerd Font Mono 12\"; margin: 0; padding: 4px 8px; }
-            listview { lines: ${lines}; fixed-height: true; margin: 0; spacing: 2px; scrollbar: false; }
+            listview { lines: ${lines}; fixed-height: true; margin: 0; padding: 0; spacing: 2px; scrollbar: false; background-color: transparent; }
             element { padding: 8px 10px; cursor: pointer; }
             element-text { font: \"MesloLGS Nerd Font Mono 11\"; cursor: inherit; }
             element-icon { enabled: false; }
