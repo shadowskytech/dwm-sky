@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # dwm-audio — Global PipeWire speaker/mic mute & volume control with Dunst OSD.
+# Speaker OSD shows only when Polybar isn't running; no popups over fullscreen windows.
 # Usage: dwm-audio {mute|mic|up [step]|down [step]}
 
 set -euo pipefail
@@ -7,19 +8,44 @@ set -euo pipefail
 STEP="${2:-5}"
 ACTION="${1:-}"
 
+is_fullscreen() {
+    command -v xprop >/dev/null 2>&1 || return 1
+    local wid
+    wid="$(xprop -root _NET_ACTIVE_WINDOW 2>/dev/null | awk '{print $NF}')"
+    [[ -n "$wid" && "$wid" != "0x0" ]] || return 1
+    xprop -id "$wid" _NET_WM_STATE 2>/dev/null | grep -q '_NET_WM_STATE_FULLSCREEN'
+}
+
+should_notify() {
+    local kind="$1"
+    is_fullscreen && return 1
+    [[ "$kind" == "mic" ]] && return 0
+    ! polybar_visible
+}
+
+polybar_visible() {
+    pgrep -x polybar >/dev/null 2>&1 || return 1
+    command -v xdotool >/dev/null 2>&1 || return 0
+    local geom
+    geom="$(xdotool search --class Polybar getwindowgeometry 2>/dev/null || true)"
+    [[ -n "$geom" ]] || return 1
+    awk '/Position:/ { sub(/.*Position:[[:space:]]*-?[0-9]+,/, ""); sub(/[^0-9-].*/, ""); if ($0 + 0 >= 0) found=1 } END { exit (found ? 0 : 1) }' <<<"$geom"
+}
+
 notify_osd() {
-    local tag="$1" icon="$2" title="$3" body="$4" pct="${5:-}"
+    local kind="$1" tag="$2" title="$3" body="$4" pct="${5:-}"
+    should_notify "$kind" || return 0
+
     if command -v dunstify >/dev/null 2>&1; then
-        local args=(-a "dwm-audio" -e -t 1800 -u normal --stack-tag="$tag" -i "$icon")
+        local args=(-a "dwm-audio" -e -t 1800 -u normal --stack-tag="$tag")
         [[ -n "$pct" ]] && args+=(-h "int:value:$pct")
         dunstify "${args[@]}" "$title" "$body" >/dev/null 2>&1 || true
     elif command -v notify-send >/dev/null 2>&1; then
-        notify-send -a "dwm-audio" -t 1800 -u normal -i "$icon" -h "string:x-dunst-stack-tag:$tag" "$title" "$body" >/dev/null 2>&1 || true
+        notify-send -a "dwm-audio" -t 1800 -u normal -h "string:x-dunst-stack-tag:$tag" "$title" "$body" >/dev/null 2>&1 || true
     fi
 }
 
 read_wpctl_state() {
-    # wpctl get-volume outputs: "Volume: 0.45" or "Volume: 0.45 [MUTED]"
     local out
     out="$(wpctl get-volume "$1")"
     VOL_PCT="$(awk '{printf "%d", ($2 * 100) + 0.5}' <<<"$out")"
@@ -36,30 +62,30 @@ if command -v wpctl >/dev/null 2>&1 && wpctl get-volume @DEFAULT_AUDIO_SINK@ >/d
             wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
             read_wpctl_state @DEFAULT_AUDIO_SINK@
             if [[ "$IS_MUTED" -eq 1 ]]; then
-                notify_osd "audio-sink" "audio-volume-muted" "Audio Muted" "Speaker output muted" 0
+                notify_osd "sink" "audio-sink" "✕ Audio Muted" "" 0
             else
-                notify_osd "audio-sink" "audio-volume-high" "Audio Unmuted" "${VOL_PCT}%" "$VOL_PCT"
+                notify_osd "sink" "audio-sink" "♪ Audio" "${VOL_PCT}%" "$VOL_PCT"
             fi
             ;;
         up)
             wpctl set-mute @DEFAULT_AUDIO_SINK@ 0
             wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "${STEP}%+"
             read_wpctl_state @DEFAULT_AUDIO_SINK@
-            notify_osd "audio-sink" "audio-volume-high" "Volume" "${VOL_PCT}%" "$VOL_PCT"
+            notify_osd "sink" "audio-sink" "♪ Volume" "${VOL_PCT}%" "$VOL_PCT"
             ;;
         down)
             wpctl set-mute @DEFAULT_AUDIO_SINK@ 0
             wpctl set-volume @DEFAULT_AUDIO_SINK@ "${STEP}%-"
             read_wpctl_state @DEFAULT_AUDIO_SINK@
-            notify_osd "audio-sink" "audio-volume-medium" "Volume" "${VOL_PCT}%" "$VOL_PCT"
+            notify_osd "sink" "audio-sink" "♪ Volume" "${VOL_PCT}%" "$VOL_PCT"
             ;;
         mic)
             wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
             read_wpctl_state @DEFAULT_AUDIO_SOURCE@
             if [[ "$IS_MUTED" -eq 1 ]]; then
-                notify_osd "audio-source" "microphone-sensitivity-muted" "Mic Muted" "Microphone is off" 0
+                notify_osd "mic" "audio-source" "✕ Mic Muted" "" 0
             else
-                notify_osd "audio-source" "microphone-sensitivity-high" "Mic Live" "Microphone active (${VOL_PCT}%)" "$VOL_PCT"
+                notify_osd "mic" "audio-source" "● Mic Live" "${VOL_PCT}%" "$VOL_PCT"
             fi
             ;;
         *)

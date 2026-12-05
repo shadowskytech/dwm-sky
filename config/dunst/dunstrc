@@ -1,0 +1,97 @@
+# dunstrc — Nord theme matching dwm-sky (Design #4 styling at top-right)
+
+[global]
+    monitor = 0
+    follow = mouse
+
+    width = (230, 320)
+    height = (0, 140)
+    origin = top-right
+    offset = (12, 42)
+    notification_limit = 4
+
+    progress_bar = true
+    progress_bar_height = 6
+    progress_bar_frame_width = 0
+    progress_bar_corner_radius = 3
+    progress_bar_min_width = 180
+    progress_bar_max_width = 290
+
+    indicate_hidden = yes
+    transparency = 0
+    separator_height = 2
+    padding = 12
+    horizontal_padding = 14
+    text_icon_padding = 10
+    frame_width = 1
+    frame_color = "#4C566A"
+    gap_size = 8
+    separator_color = frame
+    corner_radius = 8
+
+    sort = yes
+    font = MesloLGS Nerd Font Mono 10
+    line_height = 2
+    markup = full
+    format = "<b>%s</b>\n%b"
+    alignment = left
+    vertical_alignment = center
+    show_age_threshold = 60
+    ellipsize = middle
+    ignore_newline = no
+    stack_duplicates = true
+    hide_duplicate_count = false
+    show_indicators = yes
+
+    icon_position = left
+    min_icon_size = 20
+    max_icon_size = 28
+    icon_corner_radius = 4
+
+    sticky_history = yes
+    history_length = 20
+    browser = /usr/bin/xdg-open
+    always_run_script = true
+    title = Dunst
+    class = Dunst
+
+    mouse_left_click = close_current
+    mouse_middle_click = do_action, close_current
+    mouse_right_click = close_all
+
+[urgency_low]
+    background = "#2E3440"
+    foreground = "#D8DEE9"
+    frame_color = "#4C566A"
+    highlight = "#81A1C1"
+    timeout = 4
+
+[urgency_normal]
+    background = "#2E3440"
+    foreground = "#ECEFF4"
+    frame_color = "#4C566A"
+    highlight = "#88C0D0"
+    timeout = 6
+
+[urgency_critical]
+    background = "#2E3440"
+    foreground = "#ECEFF4"
+    frame_color = "#BF616A"
+    highlight = "#BF616A"
+    timeout = 0
+
+[dwm-audio]
+    appname = "dwm-audio"
+    format = "<b>%s</b>  %b"
+    icon_position = off
+
+[dwm-audio-muted]
+    appname = "dwm-audio"
+    summary = "*Muted*"
+    frame_color = "#BF616A"
+    highlight = "#BF616A"
+
+[dwm-audio-mic-live]
+    appname = "dwm-audio"
+    summary = "*Mic Live*"
+    highlight = "#A3BE8C"
