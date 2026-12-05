@@ -1,18 +1,37 @@
 #!/usr/bin/env bash
-# dwm-lock — Screen lock wrapper for xss-lock + slock
+# dwm-lock — Screen lock wrapper for xss-lock (supports slock and i3lock)
 # Handles both:
 #   1. Sleep/suspend (XSS_SLEEP_LOCK_FD is set by xss-lock -l)
 #   2. Idle timeout or `loginctl lock-session` (XSS_SLEEP_LOCK_FD is unset)
 
 set -u
 
+LOCKER_CMD=()
+if command -v slock >/dev/null 2>&1; then
+    LOCKER_CMD=(slock)
+elif command -v i3lock >/dev/null 2>&1; then
+    # -n/--nofork keeps i3lock in the foreground so xss-lock tracks lock state
+    LOCKER_CMD=(i3lock -n)
+else
+    msg="No supported screen locker found (checked: slock, i3lock)."
+    printf 'dwm-lock: %s\n' "$msg" >&2
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -u critical "dwm-lock" "$msg" >/dev/null 2>&1 || true
+    fi
+    if [[ -n "${XSS_SLEEP_LOCK_FD:-}" && -e "/dev/fd/$XSS_SLEEP_LOCK_FD" ]]; then
+        exec {XSS_SLEEP_LOCK_FD}<&-
+    fi
+    exit 1
+fi
+
 if [[ -n "${XSS_SLEEP_LOCK_FD:-}" && -e "/dev/fd/$XSS_SLEEP_LOCK_FD" ]]; then
-    # Start slock without inheriting the sleep-lock FD, give it 0.25s to cover
+    # Start locker without inheriting the sleep-lock FD, give it 0.25s to cover
     # the screen before suspend, then close the FD so systemd can sleep.
-    slock {XSS_SLEEP_LOCK_FD}<&- &
+    "${LOCKER_CMD[@]}" {XSS_SLEEP_LOCK_FD}<&- &
+    locker_pid=$!
     sleep 0.25
     exec {XSS_SLEEP_LOCK_FD}<&-
-    wait
+    wait "$locker_pid"
 else
-    exec slock
+    exec "${LOCKER_CMD[@]}"
 fi

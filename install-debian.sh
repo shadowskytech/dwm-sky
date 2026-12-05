@@ -110,6 +110,14 @@ if [ -n "$terminal" ]; then
 else
     info "Installing terminal emulator (alacritty / xterm)..."
     apt_try_install alacritty || apt_install xterm
+    for t in ghostty kitty alacritty st xterm; do
+        command -v "$t" &>/dev/null && { terminal="$t"; break; }
+    done
+    if [ -n "$terminal" ]; then
+        ok "Terminal installed: $terminal"
+    else
+        warn "No supported terminal could be installed. Install alacritty, kitty, ghostty, st, or xterm, or set [vars] terminal in ~/.config/dwm-sky/hotkeys.toml."
+    fi
 fi
 
 # ── Fonts ────────────────────────────────────────────────

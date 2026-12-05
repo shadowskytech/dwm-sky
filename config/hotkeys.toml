@@ -50,7 +50,7 @@
 # Define shortcuts here, then use $name in any exec or cmd value below.
 
 [vars]
-terminal = "alacritty"
+terminal = "dwm-terminal"
 webapp   = "webapp-launch"
 
 # ── KEYBINDINGS ───────────────────────────────────────────────────────────────
@@ -150,7 +150,7 @@ keys = [
   { mod="SUPER CTRL",       key="q",       desc="Power menu",              func="spawn",       cmd="$HOME/.config/rofi/powermenu.sh" },
   { mod="SUPER CTRL SHIFT", key="r",       desc="Reboot",                  func="spawn",       cmd="systemctl reboot" },
   { mod="SUPER CTRL SHIFT", key="s",       desc="Suspend",                 func="spawn",       cmd="systemctl suspend" },
-  { mod="SUPER CTRL SHIFT"           , key="l",       desc="slock",                   func="spawn",       cmd="slock" },
+  { mod="SUPER CTRL SHIFT"           , key="l",       desc="Lock screen",             func="spawn",       cmd="dwm-lock" },
 
   # Pomodoro (bindings must live inside keys = [ ... ] — see file header)
   { mod="SUPER",     key="F8",      desc="Pomodoro start/stop",     func="spawn",       cmd="pomodoro toggle" },

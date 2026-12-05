@@ -3,30 +3,40 @@ name: C/C++ CI
 on:
   push:
     branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
 
 jobs:
-  build-and-release:
+  build:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v3
-
-    - name: Cache dependencies
-      uses: actions/cache@v3
-      with:
-        path: |
-          /var/cache/apt/archives
-        key: ${{ runner.os }}-apt-${{ hashFiles('**/Makefile') }}
-        restore-keys: |
-          ${{ runner.os }}-apt-
+    - uses: actions/checkout@v4
 
     - name: Install dependencies
-      run: sudo apt-get update && sudo apt-get install -y libx11-dev libxft-dev libxinerama-dev
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          build-essential \
+          libx11-dev \
+          libxinerama-dev \
+          libxft-dev \
+          libimlib2-dev \
+          libx11-xcb-dev \
+          libxcb1-dev \
+          libxcb-res0-dev \
+          libxrender-dev \
+          libfontconfig1-dev \
+          libfreetype6-dev \
+          xvfb \
+          x11-utils \
+          fonts-dejavu-core
 
     - name: Build
       run: make
-      continue-on-error: true
 
-    - name: Check Build Failure
-      if: ${{ failure() }}
-      run: echo "Build failed. Investigate the logs for details." && exit 1
+    - name: Unit tests
+      run: make test
+
+    - name: Integration smoke tests
+      run: DWM_HANG_SECS=2 bash debug/test-install.sh

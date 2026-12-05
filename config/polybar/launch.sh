@@ -47,7 +47,10 @@ if command -v xrandr > /dev/null 2>&1; then
     
     echo "Detected $MONITOR_COUNT monitors: ${MONITORS[*]}"
     
-    if [ $MONITOR_COUNT -eq 1 ]; then
+    if [ "$MONITOR_COUNT" -eq 0 ]; then
+        echo "No connected monitors reported by xrandr - launching fallback main polybar"
+        polybar main -c "$CONFIG_FILE" &
+    elif [ "$MONITOR_COUNT" -eq 1 ]; then
         # Single monitor setup - launch main bar with tray and EWMH
         echo "Single monitor setup - launching main polybar with tray and EWMH on ${MONITORS[0]}"
         MONITOR=${MONITORS[0]} polybar main -c "$CONFIG_FILE" &
@@ -74,11 +77,16 @@ else
     polybar main -c "$CONFIG_FILE" &
 fi
 
-# Wait for Polybar to be ready before returning.
+# Wait for Polybar to be ready before returning if xdotool is installed.
 # This ensures tray apps started after this script can find the tray owner.
-for i in $(seq 1 30); do
-    if xdotool search --class Polybar >/dev/null 2>&1; then
-        break
-    fi
-    sleep 0.1
-done
+if command -v xdotool >/dev/null 2>&1; then
+    for i in $(seq 1 30); do
+        if xdotool search --class Polybar >/dev/null 2>&1; then
+            break
+        fi
+        if ! pgrep -u "$UID" -x polybar >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.1
+    done
+fi

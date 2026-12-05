@@ -30,8 +30,9 @@ lock_screen() {
     if pgrep -x xss-lock >/dev/null 2>&1; then
         loginctl lock-session "${XDG_SESSION_ID:-}"
     else
-        # Delay slightly so rofi exits and releases its X11 grab before slock starts
-        (sleep 0.2; slock) >/dev/null 2>&1 &
+        # Delay slightly so rofi exits and releases its X11 grab before locking
+        lock_cmd="$(command -v dwm-lock || echo "$HOME/.local/share/dwm-sky/scripts/dwm-lock")"
+        (sleep 0.2; "$lock_cmd") >/dev/null 2>&1 &
     fi
 }
 

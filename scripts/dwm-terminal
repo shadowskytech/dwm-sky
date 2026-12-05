@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# dwm-terminal — Launch the first installed supported terminal emulator.
+set -u
+
+for term in ghostty kitty alacritty st xterm; do
+    if command -v "$term" >/dev/null 2>&1; then
+        exec "$term" "$@"
+    fi
+done
+
+msg="No supported terminal found (checked: ghostty, kitty, alacritty, st, xterm). Install one or set [vars] terminal in ~/.config/dwm-sky/hotkeys.toml."
+printf 'dwm-terminal: %s\n' "$msg" >&2
+if command -v notify-send >/dev/null 2>&1; then
+    notify-send -u critical "dwm-terminal" "$msg" >/dev/null 2>&1 || true
+fi
+exit 1

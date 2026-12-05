@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'ChrisTitusTech/dwm-titus'
+    if: github.repository == 'shadowskytech/dwm-sky'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -43,7 +43,7 @@ jobs:
           path: ./docs/book
 
   deploy:
-    if: github.repository == 'ChrisTitusTech/dwm-titus'
+    if: github.repository == 'shadowskytech/dwm-sky' && github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

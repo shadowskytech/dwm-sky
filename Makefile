@@ -27,7 +27,12 @@ dwm: ${OBJ}
 	${CC} -o $@ ${OBJ} ${LDFLAGS}
 
 clean:
-	rm -f dwm ${OBJ} *.orig *.rej
+	rm -f dwm ${OBJ} *.orig *.rej test_tomlparser
+
+test: debug/test_tomlparser.c tomlparser.c tomlparser.h
+	${CC} -std=c99 -pedantic -Wall -Wextra -Werror debug/test_tomlparser.c tomlparser.c -o test_tomlparser
+	./test_tomlparser
+	rm -f test_tomlparser
 
 install: all
 	@echo ""
@@ -35,19 +40,18 @@ install: all
 	install -Dm755 dwm ${DESTDIR}${PREFIX}/bin/dwm
 	sed "s/VERSION/${VERSION}/g" dwm.1 | install -Dm644 /dev/stdin ${DESTDIR}${MANPREFIX}/man1/dwm.1
 	@echo "==> Setting up X session entries..."
-	if [ ! -d /usr/share/xsessions ]; then \
-		mkdir -p /usr/share/xsessions; \
+	if [ ! -d ${DESTDIR}/usr/share/xsessions ]; then \
+		mkdir -p ${DESTDIR}/usr/share/xsessions; \
 	fi
-	install -Dm644 dwm.desktop /usr/share/xsessions/
-	install -Dm644 scripts/.xinitrc ${USER_HOME}/.xinitrc
-	@echo "==> Syncing local repo to data dir..."
+	install -Dm644 dwm.desktop ${DESTDIR}/usr/share/xsessions/
+	test -f ${USER_HOME}/.xinitrc || install -Dm644 scripts/.xinitrc ${USER_HOME}/.xinitrc
+	@echo "==> Syncing local repo to data dir (preserving existing user files)..."
 	mkdir -p ${DATA_DIR}
 	if [ "$$(realpath .)" != "$$(realpath ${DATA_DIR})" ]; then \
 		if command -v rsync >/dev/null 2>&1; then \
-			rsync -a --delete --exclude='.git' --exclude='release' --exclude='*.o' ./ ${DATA_DIR}/; \
+			rsync -a --exclude='.git' --exclude='release' --exclude='*.o' ./ ${DATA_DIR}/; \
 		else \
-			cp -rf . ${DATA_DIR}/; \
-			rm -rf ${DATA_DIR}/.git ${DATA_DIR}/release ${DATA_DIR}/*.o; \
+			tar --exclude='.git' --exclude='release' --exclude='*.o' -cf - . | tar -xf - -C ${DATA_DIR}; \
 		fi; \
 	fi
 	@echo "==> Seeding config directories (preserving existing files)..."
@@ -71,10 +75,10 @@ install: all
 	test -f ${CFG_DIR}/dwm-sky/themes.toml  || install -Dm644 config/themes.toml  ${CFG_DIR}/dwm-sky/themes.toml
 	test -f ${CFG_DIR}/dwm-sky/window-rules.toml || install -Dm644 config/window-rules.toml ${CFG_DIR}/dwm-sky/window-rules.toml
 	@echo "==> Fixing ownership and permissions..."
-	find ${DATA_DIR} -name '*.sh' -o -name '*.py' | xargs -r chmod +x
+	find ${DATA_DIR} \( -name '*.sh' -o -name '*.py' \) -print0 | xargs -0 -r chmod +x
 	for dir in config/*/; do \
-		b=$$(basename $$dir); \
-		find "${CFG_DIR}/$$b" -name '*.sh' -o -name '*.py' 2>/dev/null | xargs -r chmod +x; \
+		b=$$(basename "$$dir"); \
+		find "${CFG_DIR}/$$b" \( -name '*.sh' -o -name '*.py' \) -print0 2>/dev/null | xargs -0 -r chmod +x; \
 		chown -R ${OWNER}: "${CFG_DIR}/$$b"; \
 	done
 	chown -R ${OWNER}: ${DATA_DIR} && chown ${OWNER}: ${USER_HOME}/.xinitrc 2>/dev/null || true
@@ -86,7 +90,7 @@ install: all
 uninstall:
 	rm -f ${DESTDIR}${PREFIX}/bin/dwm \
 		${DESTDIR}${MANPREFIX}/man1/dwm.1 \
-		/usr/share/xsessions/dwm.desktop
+		${DESTDIR}/usr/share/xsessions/dwm.desktop
 	for f in scripts/*; do \
 		case "$$(basename $$f)" in autostart*) continue;; esac; \
 		rm -f "${DESTDIR}${PREFIX}/bin/$$(basename $$f)"; \
@@ -98,4 +102,4 @@ release: dwm
 	cp -rf config scripts release/
 	tar -czf release/dwm-sky-${VERSION}.tar.gz -C release dwm dwm.desktop config scripts
 
-.PHONY: all clean install uninstall release
+.PHONY: all clean test install uninstall release

@@ -46,7 +46,7 @@ sudo pacman -S polybar
 ### 2. Clone and Build
 
 ```bash
-git clone https://github.com/ChrisTitusTech/dwm-sky.git
+git clone https://github.com/shadowskytech/dwm-sky.git
 cd dwm-sky
 cp config.def.h config.h
 make

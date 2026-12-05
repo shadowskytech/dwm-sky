@@ -8,6 +8,13 @@
 
 set -euo pipefail
 
+NO_RESTART=0
+for arg in "$@"; do
+    case "$arg" in
+        --no-restart) NO_RESTART=1 ;;
+    esac
+done
+
 # ── Locate themes.toml ────────────────────────────────────────────────────────
 THEMES_FILE="$HOME/.config/dwm-sky/themes.toml"
 if [[ ! -f "$THEMES_FILE" ]]; then
@@ -247,8 +254,8 @@ trans            = #00000000
 semi-trans-black = #aa000000
 EOF
 
-    # Restart polybar to pick up the new colors
-    if command -v polybar &>/dev/null; then
+    # Restart polybar to pick up the new colors (unless --no-restart during session boot)
+    if [[ "$NO_RESTART" -eq 0 ]] && command -v polybar &>/dev/null; then
         POLYBAR_LAUNCH="${XDG_CONFIG_HOME:-$HOME/.config}/polybar/launch.sh"
         if [[ -x "$POLYBAR_LAUNCH" ]]; then
             setsid -f "$POLYBAR_LAUNCH" >/dev/null 2>&1 || "$POLYBAR_LAUNCH" &
@@ -278,7 +285,7 @@ if command -v dbus-update-activation-environment &>/dev/null; then
 fi
 
 # Restart flameshot so its tray icon picks up the new theme
-if pgrep -x flameshot &>/dev/null; then
+if [[ "$NO_RESTART" -eq 0 ]] && pgrep -x flameshot &>/dev/null; then
     pkill -x flameshot 2>/dev/null || true
     sleep 0.3
     QT_QPA_PLATFORMTHEME="qt5ct:qt6ct" flameshot &

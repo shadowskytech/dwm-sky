@@ -18,6 +18,57 @@ strtrim(char *s)
 	return s;
 }
 
+static int
+is_valid_key(const char *s, int len)
+{
+	if (len <= 0 || len >= TOML_MAX_STR)
+		return 0;
+	for (int i = 0; i < len; i++) {
+		unsigned char c = (unsigned char)s[i];
+		if (!(isalnum(c) || c == '_' || c == '-'))
+			return 0;
+	}
+	return 1;
+}
+
+static int
+is_valid_section(const char *s, int len)
+{
+	if (len <= 0 || len >= TOML_MAX_STR)
+		return 0;
+	for (int i = 0; i < len; i++) {
+		unsigned char c = (unsigned char)s[i];
+		if (!(isalnum(c) || c == '_' || c == '-' || c == '.'))
+			return 0;
+	}
+	return 1;
+}
+
+static int
+rest_is_blank_or_comment(const char *p)
+{
+	while (isspace((unsigned char)*p)) p++;
+	return (*p == '\0' || *p == '#');
+}
+
+static void
+strip_inline_comment(char *v)
+{
+	int in_str = 0;
+	for (char *cp = v; *cp; cp++) {
+		if (in_str && *cp == '\\' && *(cp + 1)) {
+			cp++;
+			continue;
+		}
+		if (*cp == '"')
+			in_str = !in_str;
+		else if (!in_str && *cp == '#') {
+			*cp = '\0';
+			break;
+		}
+	}
+}
+
 int
 toml_table_count(const TomlDoc *doc, const char *section)
 {
@@ -38,46 +89,117 @@ static const char *
 unescape_into(const char *src, char *dst, int maxlen)
 {
 	int si = 0;
-	while (*src && *src != '"' && si < maxlen - 1) {
+	while (*src && *src != '"') {
+		char ch;
 		if (*src == '\\' && *(src + 1)) {
 			src++;
 			switch (*src) {
-			case 'n':  dst[si++] = '\n'; break;
-			case 't':  dst[si++] = '\t'; break;
-			case '\\': dst[si++] = '\\'; break;
-			case '"':  dst[si++] = '"';  break;
-			default:   dst[si++] = *src; break;
+			case 'n':  ch = '\n'; break;
+			case 't':  ch = '\t'; break;
+			case '\\': ch = '\\'; break;
+			case '"':  ch = '"';  break;
+			default:   ch = *src; break;
 			}
 		} else {
-			dst[si++] = *src;
+			ch = *src;
 		}
+		if (si < maxlen - 1)
+			dst[si++] = ch;
 		src++;
 	}
 	dst[si] = '\0';
 	return src; /* points to closing '"' or '\0' */
 }
 
+static int
+parse_scalar_unquoted(const char *v, TomlValue *val)
+{
+	if (!*v)
+		return 0;
+	if (strcmp(v, "true") == 0 || strcmp(v, "false") == 0) {
+		val->type = TOML_STRING;
+		snprintf(val->s, TOML_MAX_STR, "%s", v);
+		return 1;
+	}
+	char *ep;
+	long iv = strtol(v, &ep, 10);
+	if (ep != v && *ep == '\0') {
+		val->type = TOML_INT;
+		val->i = iv;
+		return 1;
+	}
+	double dv = strtod(v, &ep);
+	if (ep != v && *ep == '\0') {
+		val->type = TOML_FLOAT;
+		val->d = dv;
+		return 1;
+	}
+	return 0;
+}
+
+static const char *
+parse_string_array(const char *p, TomlValue *val, int *ok)
+{
+	*ok = 0;
+	val->type = TOML_ARRAY;
+	val->a.len = 0;
+	p++; /* skip '[' */
+	while (*p) {
+		while (isspace((unsigned char)*p)) p++;
+		if (*p == ']') {
+			p++;
+			*ok = 1;
+			return p;
+		}
+		if (*p != '"' || val->a.len >= TOML_MAX_ARR)
+			return p;
+		char *dst = val->a.items[val->a.len];
+		p = unescape_into(p + 1, dst, TOML_MAX_STR);
+		if (*p != '"')
+			return p;
+		p++; /* skip closing '"' */
+		val->a.len++;
+		while (isspace((unsigned char)*p)) p++;
+		if (*p == ',') {
+			p++;
+		} else if (*p != ']') {
+			return p;
+		}
+	}
+	return p;
+}
+
 /* ── Inline table parser ─────────────────────────────────────────────────── */
 /* Parses key=value pairs from content between { and }.
  * p points to first character *after* the opening '{'.
  * Returns pointer to first character *after* the closing '}'.
- * Each pair is stored as a TomlEntry with the given section and tidx. */
+ * Sets *ok = 1 on success, 0 on syntax error or entry overflow. */
 static const char *
-parse_inline_table(const char *p, TomlDoc *doc, const char *section, int tidx)
+parse_inline_table(const char *p, TomlDoc *doc, const char *section, int tidx, int *ok)
 {
+	*ok = 0;
 	while (*p) {
-		/* skip whitespace and commas between pairs */
-		while (isspace((unsigned char)*p) || *p == ',') p++;
-		if (*p == '}' || *p == '\0') break;
-		if (doc->n >= TOML_MAX_ENTRIES) break;
+		while (isspace((unsigned char)*p)) p++;
+		if (*p == '}') {
+			p++;
+			*ok = 1;
+			return p;
+		}
+		if (doc->n >= TOML_MAX_ENTRIES) {
+			fprintf(stderr, "dwm: toml_parse: exceeded TOML_MAX_ENTRIES (%d)\n",
+			        TOML_MAX_ENTRIES);
+			return p;
+		}
 
 		/* key (unquoted identifier) */
 		const char *kstart = p;
 		while (*p && *p != '=' && !isspace((unsigned char)*p) && *p != '}') p++;
 		int klen = (int)(p - kstart);
-		if (klen <= 0 || klen >= TOML_MAX_STR) break;
+		if (!is_valid_key(kstart, klen))
+			return p;
 		while (isspace((unsigned char)*p)) p++;
-		if (*p != '=') break;
+		if (*p != '=')
+			return p;
 		p++; /* skip '=' */
 		while (isspace((unsigned char)*p)) p++;
 
@@ -91,50 +213,34 @@ parse_inline_table(const char *p, TomlDoc *doc, const char *section, int tidx)
 		if (*p == '"') {
 			ent->val.type = TOML_STRING;
 			p = unescape_into(p + 1, ent->val.s, TOML_MAX_STR);
-			if (*p == '"') p++; /* skip closing quote */
-
+			if (*p != '"')
+				return p;
+			p++; /* skip closing quote */
 		} else if (*p == '[') {
-			ent->val.type = TOML_ARRAY;
-			ent->val.a.len = 0;
-			p++; /* skip '[' */
-			while (*p && *p != ']' && ent->val.a.len < TOML_MAX_ARR) {
-				while (isspace((unsigned char)*p) || *p == ',') p++;
-				if (*p == ']' || *p == '\0') break;
-				if (*p == '"') {
-					char *dst = ent->val.a.items[ent->val.a.len];
-					p = unescape_into(p + 1, dst, TOML_MAX_STR);
-					if (*p == '"') p++;
-					ent->val.a.len++;
-				} else {
-					p++;
-				}
-			}
-			if (*p == ']') p++;
-
+			int arr_ok = 0;
+			p = parse_string_array(p, &ent->val, &arr_ok);
+			if (!arr_ok)
+				return p;
 		} else {
-			/* integer or float */
 			char nbuf[64];
 			int ni = 0;
 			while (*p && *p != ',' && *p != '}' && !isspace((unsigned char)*p) && ni < 63)
 				nbuf[ni++] = *p++;
 			nbuf[ni] = '\0';
-			char *ep;
-			long iv = strtol(nbuf, &ep, 10);
-			if (ep != nbuf && *ep == '\0') {
-				ent->val.type = TOML_INT;
-				ent->val.i = iv;
-			} else {
-				double dv = strtod(nbuf, &ep);
-				ent->val.type = TOML_FLOAT;
-				ent->val.d = dv;
-			}
+			if (*p && *p != ',' && *p != '}' && !isspace((unsigned char)*p))
+				return p;
+			if (!parse_scalar_unquoted(nbuf, &ent->val))
+				return p;
 		}
 		doc->n++;
 
-		/* advance past any trailing chars before next comma/brace */
-		while (*p && *p != ',' && *p != '}') p++;
+		while (isspace((unsigned char)*p)) p++;
+		if (*p == ',') {
+			p++;
+		} else if (*p != '}') {
+			return p;
+		}
 	}
-	if (*p == '}') p++;
 	return p;
 }
 
@@ -158,15 +264,25 @@ toml_parse(const char *path, TomlDoc *doc)
 
 		/* ── multi-line array mode ── */
 		if (ml_active) {
-			if (!*p || *p == '#') continue;           /* blank / comment */
-			if (p[0] == ']') { ml_active = 0; continue; }  /* end of array */
-			/* parse every { ... } block on this line */
+			if (!*p || *p == '#') continue;
+			if (p[0] == ']') {
+				if (!rest_is_blank_or_comment(p + 1)) goto fail;
+				ml_active = 0;
+				continue;
+			}
 			const char *sp = p;
 			while (*sp) {
-				while (*sp && *sp != '{') sp++;
-				if (!*sp) break;
-				sp++; /* skip '{' */
-				sp = parse_inline_table(sp, doc, ml_section, ml_tidx);
+				while (isspace((unsigned char)*sp) || *sp == ',') sp++;
+				if (!*sp || *sp == '#') break;
+				if (*sp == ']') {
+					if (!rest_is_blank_or_comment(sp + 1)) goto fail;
+					ml_active = 0;
+					break;
+				}
+				if (*sp != '{') goto fail;
+				int ok = 0;
+				sp = parse_inline_table(sp + 1, doc, ml_section, ml_tidx, &ok);
+				if (!ok) goto fail;
 				ml_tidx++;
 			}
 			continue;
@@ -177,10 +293,10 @@ toml_parse(const char *path, TomlDoc *doc)
 		/* [[array-of-tables]] */
 		if (p[0] == '[' && p[1] == '[') {
 			char *end = strstr(p + 2, "]]");
-			if (!end) continue;
+			if (!end || !rest_is_blank_or_comment(end + 2)) goto fail;
 			int len = (int)(end - (p + 2));
-			if (len >= TOML_MAX_STR) len = TOML_MAX_STR - 1;
-			strncpy(cur_section, p + 2, len);
+			if (!is_valid_section(p + 2, len)) goto fail;
+			strncpy(cur_section, p + 2, (size_t)len);
 			cur_section[len] = '\0';
 			cur_tidx = toml_table_count(doc, cur_section);
 			continue;
@@ -189,10 +305,10 @@ toml_parse(const char *path, TomlDoc *doc)
 		/* [section] */
 		if (p[0] == '[') {
 			char *end = strchr(p + 1, ']');
-			if (!end) continue;
+			if (!end || !rest_is_blank_or_comment(end + 1)) goto fail;
 			int len = (int)(end - (p + 1));
-			if (len >= TOML_MAX_STR) len = TOML_MAX_STR - 1;
-			strncpy(cur_section, p + 1, len);
+			if (!is_valid_section(p + 1, len)) goto fail;
+			strncpy(cur_section, p + 1, (size_t)len);
 			cur_section[len] = '\0';
 			cur_tidx = -1;
 			continue;
@@ -200,26 +316,19 @@ toml_parse(const char *path, TomlDoc *doc)
 
 		/* key = value */
 		char *eq = strchr(p, '=');
-		if (!eq) continue;
+		if (!eq) goto fail;
 
-		/* extract key name into local buf first */
 		int klen = (int)(eq - p);
 		while (klen > 0 && isspace((unsigned char)p[klen - 1])) klen--;
-		if (klen <= 0 || klen >= TOML_MAX_STR) continue;
+		if (!is_valid_key(p, klen)) goto fail;
 		char key[TOML_MAX_STR];
 		strncpy(key, p, (size_t)klen);
 		key[klen] = '\0';
 
 		char *v = strtrim(eq + 1);
-		/* strip inline comment (outside strings) */
-		{
-			int in_str = 0;
-			for (char *cp = v; *cp; cp++) {
-				if (*cp == '"') in_str = !in_str;
-				if (!in_str && *cp == '#') { *cp = '\0'; break; }
-			}
-			v = strtrim(v);
-		}
+		strip_inline_comment(v);
+		v = strtrim(v);
+		if (!*v) goto fail;
 
 		/* ── compact array-of-tables: key = [ or key = [{...},...] ── */
 		if (*v == '[') {
@@ -237,21 +346,30 @@ toml_parse(const char *path, TomlDoc *doc)
 
 			if (*after == '{') {
 				/* single-line array of inline tables: key = [{...}, ...] */
-				const char *sp = v + 1;
+				const char *sp = after;
 				int tidx_local = 0;
-				while (*sp && *sp != ']') {
-					while (*sp && *sp != '{' && *sp != ']') sp++;
-					if (*sp == '{') {
-						sp++;
-						sp = parse_inline_table(sp, doc, key, tidx_local++);
+				while (*sp) {
+					while (isspace((unsigned char)*sp) || *sp == ',') sp++;
+					if (*sp == ']') {
+						if (!rest_is_blank_or_comment(sp + 1)) goto fail;
+						break;
 					}
+					if (*sp != '{') goto fail;
+					int ok = 0;
+					sp = parse_inline_table(sp + 1, doc, key, tidx_local++, &ok);
+					if (!ok) goto fail;
 				}
+				if (*sp != ']') goto fail;
 				continue;
 			}
 		}
 
 		/* ── standard scalar / array value ── */
-		if (doc->n >= TOML_MAX_ENTRIES) continue;
+		if (doc->n >= TOML_MAX_ENTRIES) {
+			fprintf(stderr, "dwm: toml_parse: exceeded TOML_MAX_ENTRIES (%d)\n",
+			        TOML_MAX_ENTRIES);
+			goto fail;
+		}
 		TomlEntry *ent = &doc->entries[doc->n];
 		strncpy(ent->section, cur_section, TOML_MAX_STR - 1);
 		ent->section[TOML_MAX_STR - 1] = '\0';
@@ -262,47 +380,25 @@ toml_parse(const char *path, TomlDoc *doc)
 		if (*v == '"') {
 			ent->val.type = TOML_STRING;
 			const char *sp = unescape_into(v + 1, ent->val.s, TOML_MAX_STR);
-			(void)sp;
-
+			if (*sp != '"' || !rest_is_blank_or_comment(sp + 1)) goto fail;
 		} else if (*v == '[') {
-			ent->val.type = TOML_ARRAY;
-			ent->val.a.len = 0;
-			const char *vp = v + 1;
-			while (*vp && *vp != ']' && ent->val.a.len < TOML_MAX_ARR) {
-				while (isspace((unsigned char)*vp) || *vp == ',') vp++;
-				if (*vp == ']' || *vp == '\0') break;
-				if (*vp == '"') {
-					char *dst = ent->val.a.items[ent->val.a.len];
-					vp = unescape_into(vp + 1, dst, TOML_MAX_STR);
-					if (*vp == '"') vp++;
-					ent->val.a.len++;
-				} else {
-					vp++;
-				}
-			}
-
+			int arr_ok = 0;
+			const char *sp = parse_string_array(v, &ent->val, &arr_ok);
+			if (!arr_ok || !rest_is_blank_or_comment(sp)) goto fail;
 		} else {
-			char *ep;
-			long iv = strtol(v, &ep, 10);
-			if (ep != v && (*ep == '\0' || *ep == '#' || isspace((unsigned char)*ep))) {
-				ent->val.type = TOML_INT;
-				ent->val.i = iv;
-			} else {
-				double dv = strtod(v, &ep);
-				if (ep != v) {
-					ent->val.type = TOML_FLOAT;
-					ent->val.d = dv;
-				} else {
-					ent->val.type = TOML_STRING;
-					strncpy(ent->val.s, v, TOML_MAX_STR - 1);
-					ent->val.s[TOML_MAX_STR - 1] = '\0';
-				}
-			}
+			if (!parse_scalar_unquoted(v, &ent->val)) goto fail;
 		}
 		doc->n++;
 	}
+
+	if (ml_active) goto fail;
 	fclose(f);
 	return 1;
+
+fail:
+	fclose(f);
+	doc->n = 0;
+	return 0;
 }
 
 const TomlValue *

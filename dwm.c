@@ -261,7 +261,6 @@ static void sigchld(int unused);
 static void showhide(Client *c);
 static void sigstatusbar(const Arg *arg);
 static void spawn(const Arg *arg);
-static void spawnbar();
 static int swallow(Client *p, Client *c);
 static Client *swallowingclient(Window w);
 static void tag(const Arg *arg);
@@ -304,6 +303,7 @@ static void load_hotkeys_toml(const char *user_path, const char *default_path);
 static void load_themes_toml(const char *user_path, const char *default_path);
 static void load_rules_toml(const char *user_path, const char *default_path);
 static void notify_bad_config(const char *filename, const char *reason);
+static void load_configs(void);
 static void reload_config(void);
 static void setup_inotify(void);
 static void *toml_alloc(size_t sz);
@@ -2861,25 +2861,30 @@ build_arg(const char *func_name, const TomlDoc *doc,
 	return arg;
 }
 
+static TomlDoc       toml_doc;
+
 static void
 load_hotkeys_toml(const char *user_path, const char *default_path)
 {
-	static TomlDoc doc;
+	TomlDoc *doc = &toml_doc;
 	int parsed = 0;
 	if (user_path && user_path[0]) {
-		parsed = toml_parse(user_path, &doc) && doc.n > 0;
+		parsed = toml_parse(user_path, doc) && doc->n > 0;
 		if (!parsed)
 			notify_bad_config(user_path,
 			    access(user_path, F_OK) == 0 ? "invalid config" : "file not found");
 	}
 	if (!parsed) {
-		if (!default_path || !default_path[0] || !toml_parse(default_path, &doc)) {
+		if (!default_path || !default_path[0] || !toml_parse(default_path, doc)) {
 			fprintf(stderr, "dwm: cannot load hotkeys (no user or default config)\n");
 			return;
 		}
+		fprintf(stderr, "dwm: %s — falling back to default hotkeys (%s)\n",
+		        (user_path && access(user_path, F_OK) == 0) ? "invalid user hotkeys" : "missing user hotkeys",
+		        default_path);
 	}
-	int nregular = toml_table_count(&doc, "keys");
-	int ntag     = toml_table_count(&doc, "tag_keys");
+	int nregular = toml_table_count(doc, "keys");
+	int ntag     = toml_table_count(doc, "tag_keys");
 	int total    = nregular + ntag * 4;
 	if (total <= 0) return;
 
@@ -2894,9 +2899,9 @@ load_hotkeys_toml(const char *user_path, const char *default_path)
 
 	/* Regular [[keys]] entries */
 	for (int i = 0; i < nregular; i++) {
-		const TomlValue *vkey  = toml_table_get(&doc, "keys", i, "key");
-		const TomlValue *vmod  = toml_table_get(&doc, "keys", i, "mod");
-		const TomlValue *vfunc = toml_table_get(&doc, "keys", i, "func");
+		const TomlValue *vkey  = toml_table_get(doc, "keys", i, "key");
+		const TomlValue *vmod  = toml_table_get(doc, "keys", i, "mod");
+		const TomlValue *vfunc = toml_table_get(doc, "keys", i, "func");
 		if (!vkey || vkey->type != TOML_STRING) continue;
 		if (!vfunc || vfunc->type != TOML_STRING) continue;
 		KeySym ks = XStringToKeysym(vkey->s);
@@ -2910,7 +2915,7 @@ load_hotkeys_toml(const char *user_path, const char *default_path)
 			continue;
 		}
 		if (nk >= total) break;
-		Arg tmp_arg = build_arg(vfunc->s, &doc, "keys", i);
+		Arg tmp_arg = build_arg(vfunc->s, doc, "keys", i);
 		newkeys[nk].mod    = parse_mod_mask(vmod);
 		newkeys[nk].keysym = ks;
 		newkeys[nk].func   = fn;
@@ -2926,8 +2931,8 @@ load_hotkeys_toml(const char *user_path, const char *default_path)
 		0, ControlMask, ShiftMask, ControlMask|ShiftMask
 	};
 	for (int i = 0; i < ntag; i++) {
-		const TomlValue *vkey = toml_table_get(&doc, "tag_keys", i, "key");
-		const TomlValue *vtag = toml_table_get(&doc, "tag_keys", i, "tag");
+		const TomlValue *vkey = toml_table_get(doc, "tag_keys", i, "key");
+		const TomlValue *vtag = toml_table_get(doc, "tag_keys", i, "tag");
 		if (!vkey || vkey->type != TOML_STRING) continue;
 		if (!vtag || vtag->type != TOML_INT) continue;
 		KeySym ks = XStringToKeysym(vkey->s);
@@ -2949,14 +2954,14 @@ load_hotkeys_toml(const char *user_path, const char *default_path)
 
 	/* Parse [[buttons]] — mouse button bindings */
 	{
-		int nbtn = toml_table_count(&doc, "buttons");
+		int nbtn = toml_table_count(doc, "buttons");
 		if (nbtn > TOML_BUTTONS_MAX) nbtn = TOML_BUTTONS_MAX;
 		int nb = 0;
 		for (int i = 0; i < nbtn; i++) {
-			const TomlValue *vclick = toml_table_get(&doc, "buttons", i, "click");
-			const TomlValue *vmod   = toml_table_get(&doc, "buttons", i, "mod");
-			const TomlValue *vbtn   = toml_table_get(&doc, "buttons", i, "button");
-			const TomlValue *vfunc  = toml_table_get(&doc, "buttons", i, "func");
+			const TomlValue *vclick = toml_table_get(doc, "buttons", i, "click");
+			const TomlValue *vmod   = toml_table_get(doc, "buttons", i, "mod");
+			const TomlValue *vbtn   = toml_table_get(doc, "buttons", i, "button");
+			const TomlValue *vfunc  = toml_table_get(doc, "buttons", i, "func");
 			if (!vclick || vclick->type != TOML_STRING) continue;
 			if (!vfunc  || vfunc->type  != TOML_STRING) continue;
 			if (!vbtn   || vbtn->type   != TOML_INT)    continue;
@@ -2976,7 +2981,7 @@ load_hotkeys_toml(const char *user_path, const char *default_path)
 			b->mask   = parse_mod_mask(vmod);
 			b->button = (unsigned int)vbtn->i;
 			b->func   = fn;
-			Arg tmp_arg = build_arg(vfunc->s, &doc, "buttons", i);
+			Arg tmp_arg = build_arg(vfunc->s, doc, "buttons", i);
 			memcpy((void *)&b->arg, &tmp_arg, sizeof(Arg));
 			nb++;
 		}
@@ -2990,19 +2995,22 @@ load_hotkeys_toml(const char *user_path, const char *default_path)
 static void
 load_themes_toml(const char *user_path, const char *default_path)
 {
-	static TomlDoc doc;
+	TomlDoc *doc = &toml_doc;
 	int parsed = 0;
 	if (user_path && user_path[0]) {
-		parsed = toml_parse(user_path, &doc) && doc.n > 0;
+		parsed = toml_parse(user_path, doc) && doc->n > 0;
 		if (!parsed)
 			notify_bad_config(user_path,
 			    access(user_path, F_OK) == 0 ? "invalid config" : "file not found");
 	}
 	if (!parsed) {
-		if (!default_path || !default_path[0] || !toml_parse(default_path, &doc)) {
+		if (!default_path || !default_path[0] || !toml_parse(default_path, doc)) {
 			fprintf(stderr, "dwm: cannot load themes (no user or default config)\n");
 			return;
 		}
+		fprintf(stderr, "dwm: %s — falling back to default themes (%s)\n",
+		        (user_path && access(user_path, F_OK) == 0) ? "invalid user themes" : "missing user themes",
+		        default_path);
 	}
 
 	/* Build color table with Nord fallback values */
@@ -3018,12 +3026,12 @@ load_themes_toml(const char *user_path, const char *default_path)
 	/* Resolve active theme section: [active] theme = "name" → "theme.name",
 	 * falling back to the legacy [colors] section for backwards compatibility. */
 	char color_section[TOML_MAX_STR] = "colors";
-	const TomlValue *vtheme = toml_get(&doc, "active", "theme");
+	const TomlValue *vtheme = toml_get(doc, "active", "theme");
 	if (vtheme && vtheme->type == TOML_STRING && vtheme->s[0])
 		snprintf(color_section, sizeof(color_section), "theme.%s", vtheme->s);
 
 #define TRY_COLOR(field, dest) do { \
-	const TomlValue *_v = toml_get(&doc, color_section, field); \
+	const TomlValue *_v = toml_get(doc, color_section, field); \
 	if (_v && _v->type == TOML_STRING && strlen(_v->s) >= 4) { \
 		strncpy(dest, _v->s, 7); dest[7] = '\0'; \
 	} } while (0)
@@ -3053,7 +3061,7 @@ load_themes_toml(const char *user_path, const char *default_path)
 	}
 
 	/* Update borderpx if specified */
-	const TomlValue *vbpx = toml_get(&doc, "appearance", "borderpx");
+	const TomlValue *vbpx = toml_get(doc, "appearance", "borderpx");
 	if (vbpx && vbpx->type == TOML_INT && vbpx->i >= 0) {
 		unsigned int newbpx = (unsigned int)vbpx->i;
 		if (newbpx != dyn_borderpx) {
@@ -3080,34 +3088,37 @@ load_themes_toml(const char *user_path, const char *default_path)
 static void
 load_rules_toml(const char *user_path, const char *default_path)
 {
-	static TomlDoc doc;
+	TomlDoc *doc = &toml_doc;
 	int parsed = 0;
 	if (user_path && user_path[0]) {
-		parsed = toml_parse(user_path, &doc) && doc.n > 0;
+		parsed = toml_parse(user_path, doc) && doc->n > 0;
 		if (!parsed)
 			notify_bad_config(user_path,
 			    access(user_path, F_OK) == 0 ? "invalid config" : "file not found");
 	}
 	if (!parsed) {
-		if (!default_path || !default_path[0] || !toml_parse(default_path, &doc)) {
+		if (!default_path || !default_path[0] || !toml_parse(default_path, doc)) {
 			fprintf(stderr, "dwm: cannot load rules (no user or default config)\n");
 			return;
 		}
+		fprintf(stderr, "dwm: %s — falling back to default rules (%s)\n",
+		        (user_path && access(user_path, F_OK) == 0) ? "invalid user rules" : "missing user rules",
+		        default_path);
 	}
-	int n = toml_table_count(&doc, "rules");
+	int n = toml_table_count(doc, "rules");
 	if (n > TOML_RULES_MAX) n = TOML_RULES_MAX;
 	int nk = 0;
 	for (int i = 0; i < n; i++) {
-		const TomlValue *vc    = toml_table_get(&doc, "rules", i, "class");
-		const TomlValue *vi    = toml_table_get(&doc, "rules", i, "instance");
-		const TomlValue *vt    = toml_table_get(&doc, "rules", i, "title");
-		const TomlValue *vtag  = toml_table_get(&doc, "rules", i, "tags");
-		const TomlValue *vfl   = toml_table_get(&doc, "rules", i, "isfloating");
-		const TomlValue *vterm = toml_table_get(&doc, "rules", i, "isterminal");
-		const TomlValue *vno   = toml_table_get(&doc, "rules", i, "noswallow");
-		const TomlValue *vmon  = toml_table_get(&doc, "rules", i, "monitor");
-		const TomlValue *vcnt  = toml_table_get(&doc, "rules", i, "iscentered");
-		if (!vcnt) vcnt        = toml_table_get(&doc, "rules", i, "center");
+		const TomlValue *vc    = toml_table_get(doc, "rules", i, "class");
+		const TomlValue *vi    = toml_table_get(doc, "rules", i, "instance");
+		const TomlValue *vt    = toml_table_get(doc, "rules", i, "title");
+		const TomlValue *vtag  = toml_table_get(doc, "rules", i, "tags");
+		const TomlValue *vfl   = toml_table_get(doc, "rules", i, "isfloating");
+		const TomlValue *vterm = toml_table_get(doc, "rules", i, "isterminal");
+		const TomlValue *vno   = toml_table_get(doc, "rules", i, "noswallow");
+		const TomlValue *vmon  = toml_table_get(doc, "rules", i, "monitor");
+		const TomlValue *vcnt  = toml_table_get(doc, "rules", i, "iscentered");
+		if (!vcnt) vcnt        = toml_table_get(doc, "rules", i, "center");
 		Rule *r = &rt_rules_buf[nk];
 		if (vc && vc->type == TOML_STRING && vc->s[0]) {
 			strncpy(rt_rules_strbuf[nk*3+0], vc->s, TOML_MAX_STR-1);
@@ -3145,12 +3156,18 @@ load_rules_toml(const char *user_path, const char *default_path)
 }
 
 static void
-reload_config(void)
+load_configs(void)
 {
 	load_hotkeys_toml(toml_hotkeys_path, toml_hotkeys_default_path);
 	load_themes_toml(toml_themes_path,   toml_themes_default_path);
 	load_rules_toml(toml_rules_path,     toml_rules_default_path);
 	if (dpy) grabkeys();
+}
+
+static void
+reload_config(void)
+{
+	load_configs();
 
 	/* Spawn theme-apply script asynchronously to update terminal/rofi/polybar */
 	{
@@ -3315,10 +3332,9 @@ setup(void)
 	/* Install SIGUSR1 handler and load TOML configs before grabbing keys */
 	signal(SIGUSR1, sigusr1_handler);
 	setup_inotify();
-	reload_config();
+	load_configs();
 	grabkeys();
 	focus(NULL);
-	spawnbar();
 }
 
 void
@@ -3447,12 +3463,6 @@ void
 spawn(const Arg *arg)
 {
 	posix_spawnp(NULL, ((char **)arg->v)[0], NULL, NULL, (char **)arg->v, environ);
-}
-
-void
-spawnbar()
-{
-	system("$HOME/.config/polybar/launch.sh");
 }
 
 void

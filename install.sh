@@ -63,13 +63,19 @@ ok "Fonts installed."
 
 # ── Terminal emulator ────────────────────────────────────
 terminal=""
-for t in ghostty kitty alacritty; do command -v "$t" &>/dev/null && { terminal="$t"; break; }; done
+for t in ghostty kitty alacritty st xterm; do command -v "$t" &>/dev/null && { terminal="$t"; break; }; done
 
 if [ -n "$terminal" ]; then
     ok "Terminal already installed: $terminal"
 else
-    info "No supported terminal found — installing ghostty..."
-    install_packages ghostty 2>/dev/null || warn "ghostty not in repos — install from https://ghostty.org"
+    info "No supported terminal found — installing ghostty (fallback: alacritty)..."
+    install_packages ghostty 2>/dev/null || install_packages alacritty 2>/dev/null || true
+    for t in ghostty kitty alacritty st xterm; do command -v "$t" &>/dev/null && { terminal="$t"; break; }; done
+    if [ -n "$terminal" ]; then
+        ok "Terminal installed: $terminal"
+    else
+        warn "No supported terminal could be installed. Install ghostty, kitty, or alacritty, or set [vars] terminal in ~/.config/dwm-sky/hotkeys.toml."
+    fi
 fi
 
 # ── Polybar + XDG dirs + wallpapers ──────────────────────

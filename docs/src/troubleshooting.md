@@ -94,5 +94,5 @@ If artifacts persist, try disabling experimental backends in `~/.config/picom.co
 
 ## Still Stuck?
 
-- Open an issue: [github.com/ChrisTitusTech/dwm-sky/issues](https://github.com/ChrisTitusTech/dwm-sky/issues)
+- Open an issue: [github.com/shadowskytech/dwm-sky/issues](https://github.com/shadowskytech/dwm-sky/issues)
 - Run the full check: `bash scripts/check-deps.sh`
