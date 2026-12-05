@@ -1,8 +1,8 @@
 [book]
-authors = ["Chris Titus"]
+authors = ["shadowskytech"]
 language = "en"
 src = "src"
-title = "DWM for Everyone"
+title = "dwm-sky"
 
 [output.html]
 additional-css = ["./theme/catppuccin.css","./theme/last-changed.css"]

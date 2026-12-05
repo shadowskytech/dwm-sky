@@ -4,15 +4,23 @@
 
 ## Quick Install (Recommended)
 
-The easiest way is via [Linutil](https://christitus.com/linux):
+Clone the repository and run the automated installer for your distribution:
 
+**Arch Linux:**
 ```bash
-curl -fsSL https://christitus.com/linux | sh
+git clone https://github.com/shadowskytech/dwm-sky.git
+cd dwm-sky
+./install.sh
 ```
 
-In the TUI, press `v` to multi-select, then select **dwm**, **rofi**, **bash prompt**, and **ghostty**. Press `Enter` to install.
+**Debian / Ubuntu:**
+```bash
+git clone https://github.com/shadowskytech/dwm-sky.git
+cd dwm-sky
+./install-debian.sh
+```
 
-![linutil-appinstall](images/linutil-applications.png)
+The installer handles build/runtime dependencies, fonts, and config placement while preserving existing user configs.
 
 ## Manual Install
 
@@ -33,7 +41,7 @@ sudo pacman -S --needed xorg-server xorg-xinit xorg-xrandr xorg-xsetroot xorg-xs
 sudo pacman -S --needed rofi picom dunst feh flameshot dex mate-polkit alsa-utils noto-fonts-emoji ttf-meslo-nerd
 ```
 
-**Terminal** (pick one — ghostty is the default):
+**Terminal** (pick one — `dwm-terminal` auto-detects `ghostty`, `kitty`, `alacritty`, `st`, or `xterm`):
 ```bash
 sudo pacman -S ghostty   # or: alacritty, kitty
 ```
@@ -79,5 +87,5 @@ The script handles all dependency installation, font copying, and config placeme
 startx
 ```
 
-The provided `.xinitrc` disables screen blanking, launches Polybar, and runs dwm.
+The provided `.xinitrc` merges `~/.Xresources` and executes `dwm`; `scripts/autostart.sh` handles session setup, Polybar, and background services.
 
