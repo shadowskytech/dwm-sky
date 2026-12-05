@@ -85,4 +85,34 @@ if [[ -z "$bindings" && -f "$KEYBINDS_MD" ]]; then
     bindings="$(parse_markdown)"
 fi
 
-printf '%s\n' "$bindings" | rofi -dmenu -i -markup-rows -p "Keybinds:"
+THEME_FILE=""
+for dir in "$HOME/.config/rofi/themes" \
+           "$HOME/.local/share/dwm-sky/config/rofi/themes" \
+           "$(cd "$(dirname "$0")/../config/rofi/themes" 2>/dev/null && pwd || true)"; do
+    if [[ -n "$dir" && -f "$dir/controlcenter.rasi" ]]; then
+        THEME_FILE="$dir/controlcenter.rasi"
+        break
+    fi
+done
+
+rofi_args=(
+    -dmenu -i -markup-rows -p "  Keybindings"
+    -mesg "Type to filter · Esc / Right-click / ← Back"
+    -hover-select -me-select-entry "" -me-accept-entry "MousePrimary"
+    -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary"
+    -kb-row-left "" -kb-move-char-back "" -kb-custom-1 "Left"
+)
+if [[ -n "$THEME_FILE" ]]; then
+    rofi_args+=(
+        -theme "$THEME_FILE"
+        -theme-str 'inputbar { children: [ prompt, entry ]; spacing: 10px; } entry { text-color: @nord5; placeholder: "Type to filter..."; placeholder-color: @nord3; }'
+    )
+fi
+
+while true; do
+    ret=0
+    chosen="$(printf '%s\n%s\n' "  ← Back" "$bindings" | rofi "${rofi_args[@]}")" || ret=$?
+    if [[ "$ret" -ne 0 ]] || [[ "$chosen" == *"← Back"* ]]; then
+        break
+    fi
+done
