@@ -1,85 +1,60 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# dwm-tags.sh — Event-driven clickable EWMH workspace indicator for Polybar.
 
-# Color configuration (using colors from colors.ini)
-COLOR_ACTIVE="${DWM_TAG_ACTIVE_COLOR:-#eceff4}"      # white from colors.ini
-COLOR_OCCUPIED="${DWM_TAG_OCCUPIED_COLOR:-#d8dee9}"  # fg from colors.ini
-COLOR_URGENT="${DWM_TAG_URGENT_COLOR:-#bf616a}"      # red from colors.ini
-FONT_ACTIVE="${DWM_TAG_ACTIVE_FONT:-2}"              # Font index for active
-FONT_OCCUPIED="${DWM_TAG_OCCUPIED_FONT:-4}"          # Font index for occupied
-FONT_URGENT="${DWM_TAG_URGENT_FONT:-3}"              # Font index for urgent
+BAR_BG="${DWM_TAG_BAR_BG:-#2e3440}"
+COLOR_ACTIVE="${DWM_TAG_ACTIVE_COLOR:-#81a1c1}"
+COLOR_ACTIVE_BG="${DWM_TAG_ACTIVE_BG:-#3b4252}"
+COLOR_OCCUPIED="${DWM_TAG_OCCUPIED_COLOR:-#d8dee9}"
+COLOR_URGENT="${DWM_TAG_URGENT_COLOR:-#bf616a}"
 
-# Function to generate and output the tag display
+FONT_ACTIVE="${DWM_TAG_ACTIVE_FONT:-3}"
+FONT_OCCUPIED="${DWM_TAG_OCCUPIED_FONT:-2}"
+FONT_URGENT="${DWM_TAG_URGENT_FONT:-3}"
+
 update_tags() {
+    local -A occupied_tags=()
+    local -A urgent_tags=()
+    local client_list win_id desktop hints current output="" tag i
 
-# Get all client windows from EWMH (much faster than xdotool)
-declare -A occupied_tags
-declare -A urgent_tags
-client_list=$(xprop -root _NET_CLIENT_LIST 2>/dev/null | cut -d'#' -f2)
-
-if [ -n "$client_list" ]; then
-    # Parse window IDs and query their desktops
-    for win_id in $(echo "$client_list" | tr ',' '\n' | tr -d ' '); do
-        if [ -n "$win_id" ]; then
-            desktop=$(xprop -id "$win_id" _NET_WM_DESKTOP 2>/dev/null | awk '{print $3}')
-            # Skip if not set or is 4294967295 (sticky/all desktops)
-            if [ -n "$desktop" ] && [ "$desktop" != "4294967295" ]; then
-                occupied_tags[$desktop]=1
-                
-                # Check for urgent hint
-                hints=$(xprop -id "$win_id" WM_HINTS 2>/dev/null)
-                if echo "$hints" | command grep -q "urgency hint"; then
-                    urgent_tags[$desktop]=1
+    client_list="$(xprop -root _NET_CLIENT_LIST 2>/dev/null | cut -d'#' -f2)"
+    if [ -n "$client_list" ]; then
+        for win_id in ${client_list//,/ }; do
+            [ -n "$win_id" ] || continue
+            desktop="$(xprop -id "$win_id" _NET_WM_DESKTOP 2>/dev/null | awk '{print $3}')"
+            if [[ "$desktop" =~ ^[0-8]$ ]]; then
+                occupied_tags["$desktop"]=1
+                hints="$(xprop -id "$win_id" WM_HINTS 2>/dev/null)"
+                if [[ "$hints" == *"urgency hint"* ]]; then
+                    urgent_tags["$desktop"]=1
                 fi
             fi
-        fi
-    done
-fi
+        done
+    fi
 
-    # Get current desktop from all monitors
-    current=$(xprop -root _NET_CURRENT_DESKTOP 2>/dev/null | awk '{print $3}')
-    current=${current:-0}
+    current="$(xprop -root _NET_CURRENT_DESKTOP 2>/dev/null | awk '{print $3}')"
+    [[ "$current" =~ ^[0-8]$ ]] || current=0
 
-    # Output tags 1-9 - always show at least active tag and occupied tags
-    output=""
-    has_output=false
     for i in {0..8}; do
         tag=$((i + 1))
         if [ "$i" = "$current" ]; then
-            # Active tag (currently selected)
-            output+="%{F${COLOR_ACTIVE}}%{T${FONT_ACTIVE}}$tag%{T-}%{F-} "
-            has_output=true
-        elif [ "${urgent_tags[$i]}" = "1" ]; then
-            # Urgent tag (has urgent window)
-            output+="%{F${COLOR_URGENT}}%{T${FONT_URGENT}}$tag%{T-}%{F-} "
-            has_output=true
-        elif [ "${occupied_tags[$i]}" = "1" ]; then
-            # Occupied tag (has windows)
-            output+="%{F${COLOR_OCCUPIED}}%{T${FONT_OCCUPIED}}$tag%{T-}%{F-} "
-            has_output=true
+            # Inset pill: bar-bg top/bottom masks (line-size = 4) around bg-alt
+            output+="%{A1:dwm-view $i:}%{o${BAR_BG}}%{+o}%{u${BAR_BG}}%{+u}%{B${COLOR_ACTIVE_BG}}%{F${COLOR_ACTIVE}}%{T${FONT_ACTIVE}} $tag %{T-}%{F-}%{B-}%{-u}%{-o}%{A} "
+        elif [ "${urgent_tags[$i]:-0}" = "1" ]; then
+            output+="%{A1:dwm-view $i:}%{F${COLOR_URGENT}}%{T${FONT_URGENT}} $tag %{T-}%{F-}%{A} "
+        elif [ "${occupied_tags[$i]:-0}" = "1" ]; then
+            output+="%{A1:dwm-view $i:}%{F${COLOR_OCCUPIED}}%{T${FONT_OCCUPIED}} $tag %{T-}%{F-}%{A} "
         fi
     done
 
-    # Always output something, even if empty, to prevent polybar from breaking
-    if [ "$has_output" = true ]; then
-        echo "$output"
-    else
-        echo " "
-    fi
+    printf '%s\n' "${output:- }"
 }
 
-# Check if tail mode is enabled (for event-driven updates)
-if [ "$1" = "--tail" ]; then
-    # Output initial state
+if [ "${1:-}" = "--tail" ]; then
     update_tags
-    
-    # Listen for property changes that indicate desktop/tag changes
-    # Monitors: DWM_TAG_UPDATE (custom signal), _NET_CURRENT_DESKTOP (active desktop), 
-    # and _NET_CLIENT_LIST (window list changes)
-    xprop -root -spy DWM_TAG_UPDATE _NET_CURRENT_DESKTOP _NET_CLIENT_LIST 2>/dev/null | \
-    while read -r line; do
+    xprop -root -spy DWM_TAG_UPDATE _NET_CURRENT_DESKTOP _NET_CLIENT_LIST 2>/dev/null |
+    while IFS= read -r _; do
         update_tags
     done
 else
-    # Legacy polling mode - just run once
     update_tags
 fi
