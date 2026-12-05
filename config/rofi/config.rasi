@@ -1,10 +1,15 @@
-/** Basic config file **/
+/** dwm-sky Rofi Configuration **/
 
 configuration {
-  show-icons: true;
-  icon-theme: "Papirus";
-  display-drun: "  ";
-  display-window: "﩯 ";
-  display-combi: "  ";
+  show-icons:      true;
+  icon-theme:      "Papirus";
+  display-drun:    "󰍉";
+  display-window:  "";
+  display-combi:   "";
+  hover-select:    true;
+  me-select-entry: "";
+  me-accept-entry: "MousePrimary";
+  kb-cancel:       "Escape,Control+g,Control+bracketleft,MouseSecondary";
 }
+
 @theme "themes/sidetab-nord.rasi"
