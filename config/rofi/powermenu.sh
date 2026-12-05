@@ -7,6 +7,7 @@ set -euo pipefail
 rofi_menu() {
     local prompt="$1" lines="$2" height="$3"
     rofi -dmenu -i -no-show-icons -p "$prompt" \
+        -hover-select -me-select-entry "" -me-accept-entry "MousePrimary" \
         -config "$HOME/.config/rofi/config.rasi" \
         -theme-str "
             window { location: center; anchor: center; width: 240px; height: ${height}; border: 2px; border-color: #88C0D0; border-radius: 6px; padding: 8px; }
@@ -14,8 +15,8 @@ rofi_menu() {
             inputbar { children: [ prompt ]; margin: 0 0 4px 0; }
             prompt { font: \"MesloLGS Nerd Font Mono 12\"; margin: 0; padding: 4px 8px; }
             listview { lines: ${lines}; fixed-height: true; margin: 0; spacing: 2px; scrollbar: false; }
-            element { padding: 8px 10px; }
-            element-text { font: \"MesloLGS Nerd Font Mono 11\"; }
+            element { padding: 8px 10px; cursor: pointer; }
+            element-text { font: \"MesloLGS Nerd Font Mono 11\"; cursor: inherit; }
             element-icon { enabled: false; }
         "
 }
