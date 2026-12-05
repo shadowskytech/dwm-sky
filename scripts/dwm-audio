@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# dwm-audio — Global PipeWire speaker/mic mute & volume control with Dunst OSD.
+# Usage: dwm-audio {mute|mic|up [step]|down [step]}
+
+set -euo pipefail
+
+STEP="${2:-5}"
+ACTION="${1:-}"
+
+notify_osd() {
+    local tag="$1" icon="$2" title="$3" body="$4" pct="${5:-}"
+    if command -v dunstify >/dev/null 2>&1; then
+        local args=(-a "dwm-audio" -e -t 1800 -u normal --stack-tag="$tag" -i "$icon")
+        [[ -n "$pct" ]] && args+=(-h "int:value:$pct")
+        dunstify "${args[@]}" "$title" "$body" >/dev/null 2>&1 || true
+    elif command -v notify-send >/dev/null 2>&1; then
+        notify-send -a "dwm-audio" -t 1800 -u normal -i "$icon" -h "string:x-dunst-stack-tag:$tag" "$title" "$body" >/dev/null 2>&1 || true
+    fi
+}
+
+read_wpctl_state() {
+    # wpctl get-volume outputs: "Volume: 0.45" or "Volume: 0.45 [MUTED]"
+    local out
+    out="$(wpctl get-volume "$1")"
+    VOL_PCT="$(awk '{printf "%d", ($2 * 100) + 0.5}' <<<"$out")"
+    if [[ "$out" == *"[MUTED]"* ]]; then
+        IS_MUTED=1
+    else
+        IS_MUTED=0
+    fi
+}
+
+if command -v wpctl >/dev/null 2>&1 && wpctl get-volume @DEFAULT_AUDIO_SINK@ >/dev/null 2>&1; then
+    case "$ACTION" in
+        mute)
+            wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+            read_wpctl_state @DEFAULT_AUDIO_SINK@
+            if [[ "$IS_MUTED" -eq 1 ]]; then
+                notify_osd "audio-sink" "audio-volume-muted" "Audio Muted" "Speaker output muted" 0
+            else
+                notify_osd "audio-sink" "audio-volume-high" "Audio Unmuted" "${VOL_PCT}%" "$VOL_PCT"
+            fi
+            ;;
+        up)
+            wpctl set-mute @DEFAULT_AUDIO_SINK@ 0
+            wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "${STEP}%+"
+            read_wpctl_state @DEFAULT_AUDIO_SINK@
+            notify_osd "audio-sink" "audio-volume-high" "Volume" "${VOL_PCT}%" "$VOL_PCT"
+            ;;
+        down)
+            wpctl set-mute @DEFAULT_AUDIO_SINK@ 0
+            wpctl set-volume @DEFAULT_AUDIO_SINK@ "${STEP}%-"
+            read_wpctl_state @DEFAULT_AUDIO_SINK@
+            notify_osd "audio-sink" "audio-volume-medium" "Volume" "${VOL_PCT}%" "$VOL_PCT"
+            ;;
+        mic)
+            wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+            read_wpctl_state @DEFAULT_AUDIO_SOURCE@
+            if [[ "$IS_MUTED" -eq 1 ]]; then
+                notify_osd "audio-source" "microphone-sensitivity-muted" "Mic Muted" "Microphone is off" 0
+            else
+                notify_osd "audio-source" "microphone-sensitivity-high" "Mic Live" "Microphone active (${VOL_PCT}%)" "$VOL_PCT"
+            fi
+            ;;
+        *)
+            echo "Usage: dwm-audio {mute|mic|up [step]|down [step]}" >&2
+            exit 1
+            ;;
+    esac
+elif command -v pactl >/dev/null 2>&1; then
+    case "$ACTION" in
+        mute) pactl set-sink-mute @DEFAULT_SINK@ toggle ;;
+        mic)  pactl set-source-mute @DEFAULT_SOURCE@ toggle ;;
+        up)   pactl set-sink-mute @DEFAULT_SINK@ 0 && pactl set-sink-volume @DEFAULT_SINK@ "+${STEP}%" ;;
+        down) pactl set-sink-volume @DEFAULT_SINK@ "-${STEP}%" ;;
+        *)    echo "Usage: dwm-audio {mute|mic|up [step]|down [step]}" >&2; exit 1 ;;
+    esac
+elif command -v amixer >/dev/null 2>&1; then
+    case "$ACTION" in
+        mute) amixer sset Master toggle >/dev/null ;;
+        mic)  amixer sset Capture toggle >/dev/null ;;
+        up)   amixer sset Master "${STEP}%+" unmute >/dev/null ;;
+        down) amixer sset Master "${STEP}%-" unmute >/dev/null ;;
+        *)    echo "Usage: dwm-audio {mute|mic|up [step]|down [step]}" >&2; exit 1 ;;
+    esac
+else
+    echo "dwm-audio: no audio tool found (need wpctl, pactl, or amixer)." >&2
+    exit 1
+fi
