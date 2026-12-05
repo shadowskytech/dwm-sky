@@ -62,10 +62,6 @@ for agent in \
     fi
 done
 
-# NetworkManager applet with secret agent (required for WiFi password dialogs)
-# --sm-disable prevents session manager from interfering with the agent dialog
-nm-applet --sm-disable 2>/dev/null &
-
 # Launch Polybar
 "$HOME/.config/polybar/launch.sh" 2>/dev/null 
 

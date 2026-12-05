@@ -80,7 +80,7 @@ apt_install \
     gvfs \
     pipewire \
     pavucontrol \
-    network-manager-gnome \
+    network-manager \
     libnotify-bin \
     xdg-user-dirs \
     curl \

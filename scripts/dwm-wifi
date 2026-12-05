@@ -1,0 +1,286 @@
+#!/usr/bin/env bash
+# dwm-wifi — Rofi Wi-Fi manager using nmcli (replaces nm-applet secret agent)
+# Click the Polybar Wi-Fi indicator or launch from dwm-controlcenter.
+
+set -euo pipefail
+
+if ! command -v nmcli >/dev/null 2>&1; then
+    echo "dwm-wifi: nmcli is not installed." >&2
+    exit 1
+fi
+if ! command -v rofi >/dev/null 2>&1; then
+    echo "dwm-wifi: rofi is not installed." >&2
+    exit 1
+fi
+
+if [ -d "$HOME/.config/rofi/themes" ]; then
+    THEME_DIR="$HOME/.config/rofi/themes"
+elif [ -d "$HOME/.local/share/dwm-sky/config/rofi/themes" ]; then
+    THEME_DIR="$HOME/.local/share/dwm-sky/config/rofi/themes"
+else
+    THEME_DIR=""
+fi
+THEME_FILE="${THEME_DIR:+$THEME_DIR/controlcenter.rasi}"
+
+notify() {
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -a "dwm-wifi" "$@" 2>/dev/null || true
+    fi
+}
+
+rofi_menu() {
+    local prompt="$1" mesg="${2:-}"
+    shift 2
+    local args=(
+        -dmenu -i -p "$prompt"
+        -hover-select -me-select-entry "" -me-accept-entry "MousePrimary"
+        -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary"
+    )
+    [ -f "${THEME_FILE:-}" ] && args+=(-theme "$THEME_FILE")
+    [ -n "$mesg" ] && args+=(-mesg "$mesg")
+    rofi "${args[@]}" "$@"
+}
+
+prompt_password() {
+    local ssid="$1"
+    local args=(
+        -dmenu -password -lines 0
+        -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary"
+        -p "Password ($ssid)"
+    )
+    if [ -f "${THEME_FILE:-}" ]; then
+        args+=(
+            -theme "$THEME_FILE"
+            -theme-str 'inputbar { children: [ prompt, entry ]; spacing: 10px; } entry { text-color: @nord5; placeholder: "Type password..."; placeholder-color: @nord3; } listview { enabled: false; }'
+        )
+    else
+        args+=(-theme-str 'listview { enabled: false; }')
+    fi
+    rofi "${args[@]}" -mesg "Enter Wi-Fi password for $ssid" </dev/null
+}
+
+unescape_nm() {
+    python3 -c '
+import sys
+for line in sys.stdin:
+    line = line.rstrip("\n")
+    parts = []
+    cur = []
+    esc = False
+    for ch in line:
+        if esc:
+            cur.append(ch)
+            esc = False
+        elif ch == "\\":
+            esc = True
+        elif ch == ":":
+            parts.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+    parts.append("".join(cur))
+    print("\t".join(parts))
+'
+}
+
+find_saved_profile() {
+    local target_ssid="$1"
+    local line name type profile_ssid
+    while IFS=$'\t' read -r name type; do
+        [ "$type" = "802-11-wireless" ] || continue
+        profile_ssid="$(nmcli -g 802-11-wireless.ssid connection show "$name" 2>/dev/null || true)"
+        if [ "$profile_ssid" = "$target_ssid" ] || [ "$name" = "$target_ssid" ]; then
+            printf '%s\n' "$name"
+            return 0
+        fi
+    done < <(nmcli -t -f NAME,TYPE connection show 2>/dev/null | unescape_nm)
+    return 1
+}
+
+build_network_list() {
+    local rescan="$1"
+    nmcli -t -f IN-USE,SIGNAL,SECURITY,SSID device wifi list --rescan "$rescan" 2>/dev/null | python3 -c '
+import sys
+
+def split_escaped(line):
+    parts, cur, esc = [], [], False
+    for ch in line.rstrip("\n"):
+        if esc:
+            cur.append(ch); esc = False
+        elif ch == "\\":
+            esc = True
+        elif ch == ":":
+            parts.append("".join(cur)); cur = []
+        else:
+            cur.append(ch)
+    parts.append("".join(cur))
+    return parts
+
+best = {}
+for raw in sys.stdin:
+    cols = split_escaped(raw)
+    if len(cols) < 4:
+        continue
+    in_use, sig_s, sec, ssid = cols[0], cols[1], cols[2], ":".join(cols[3:])
+    if not ssid:
+        continue
+    sig = int(sig_s) if sig_s.isdigit() else 0
+    is_active = (in_use.strip() == "*")
+    prev = best.get(ssid)
+    if prev is None or (is_active and not prev[0]) or (is_active == prev[0] and sig > prev[1]):
+        best[ssid] = (is_active, sig, sec or "Open")
+
+rows = sorted(best.items(), key=lambda kv: (not kv[1][0], -kv[1][1], kv[0].lower()))
+for ssid, (is_active, sig, sec) in rows:
+    if is_active:
+        icon = "󰤨"
+        tag = "  [Connected]"
+    elif sig >= 75:
+        icon = "󰤨"
+        tag = ""
+    elif sig >= 50:
+        icon = "󰤥"
+        tag = ""
+    elif sig >= 25:
+        icon = "󰤢"
+        tag = ""
+    else:
+        icon = "󰤟"
+        tag = ""
+    label = f"{icon}  {ssid}  ({sig}% · {sec}){tag}"
+    print(f"{label}\t{ssid}\t{sec}\t{1 if is_active else 0}")
+'
+}
+
+connect_ssid() {
+    local ssid="$1" sec="$2"
+    local saved err pass
+
+    if [[ "$sec" == *802.1X* ]]; then
+        notify "Enterprise Wi-Fi ($ssid)" "Use nmtui or nm-connection-editor for 802.1X login" --urgency=critical
+        return 1
+    fi
+
+    if saved="$(find_saved_profile "$ssid")"; then
+        notify "Connecting to $ssid…"
+        if err="$(nmcli connection up id "$saved" 2>&1)"; then
+            notify "Connected to $ssid"
+            return 0
+        fi
+        # Saved profile failed (e.g. missing/changed password)
+        if [ "$sec" = "Open" ] || [ "$sec" = "--" ]; then
+            notify "Failed to connect to $ssid" "$err" --urgency=critical
+            return 1
+        fi
+        pass="$(prompt_password "$ssid")" || return 0
+        [ -z "$pass" ] && return 0
+        if err="$(nmcli connection modify id "$saved" \
+            802-11-wireless-security.key-mgmt wpa-psk \
+            802-11-wireless-security.psk-flags 0 \
+            802-11-wireless-security.psk "$pass" 2>&1)" && \
+           err="$(nmcli connection up id "$saved" 2>&1)"; then
+            notify "Connected to $ssid"
+            return 0
+        else
+            notify "Connection failed ($ssid)" "$err" --urgency=critical
+            return 1
+        fi
+    fi
+
+    if [ "$sec" = "Open" ] || [ "$sec" = "--" ]; then
+        notify "Connecting to $ssid…"
+        if err="$(nmcli device wifi connect "$ssid" 2>&1)"; then
+            notify "Connected to $ssid"
+        else
+            notify "Connection failed ($ssid)" "$err" --urgency=critical
+        fi
+        return 0
+    fi
+
+    pass="$(prompt_password "$ssid")" || return 0
+    [ -z "$pass" ] && return 0
+    notify "Connecting to $ssid…"
+    if err="$(nmcli device wifi connect "$ssid" password "$pass" 2>&1)"; then
+        notify "Connected to $ssid"
+    else
+        # Clean up any failed half-created profile for this SSID
+        if saved="$(find_saved_profile "$ssid")"; then
+            nmcli connection delete id "$saved" >/dev/null 2>&1 || true
+        fi
+        notify "Connection failed ($ssid)" "$err" --urgency=critical
+    fi
+}
+
+RESCAN_MODE="auto"
+while true; do
+    radio="$(nmcli radio wifi 2>/dev/null || echo "disabled")"
+    if [ "$radio" != "enabled" ]; then
+        chosen="$(printf '%s\n' "󰖩  Enable Wi-Fi" | rofi_menu "  Wi-Fi" "Wi-Fi radio is disabled")" || exit 0
+        case "$chosen" in
+            *"Enable Wi-Fi"*)
+                nmcli radio wifi on
+                sleep 1
+                RESCAN_MODE="yes"
+                continue
+                ;;
+            *) exit 0 ;;
+        esac
+    fi
+
+    active_conn="$(nmcli -t -f TYPE,NAME connection show --active 2>/dev/null | unescape_nm | awk -F'\t' '$1=="802-11-wireless"{print $2; exit}')"
+
+    menu_lines=()
+    declare -A ssid_map=()
+    declare -A sec_map=()
+    declare -A active_map=()
+
+    if [ -n "$active_conn" ]; then
+        menu_lines+=("󰖪  Disconnect ($active_conn)")
+        mesg="Connected: $active_conn"
+    else
+        mesg="Disconnected — select a network to connect"
+    fi
+    menu_lines+=("󰑐  Rescan networks")
+    menu_lines+=("󰤭  Turn Wi-Fi Off")
+
+    while IFS=$'\t' read -r label ssid sec is_act; do
+        [ -n "$label" ] || continue
+        menu_lines+=("$label")
+        ssid_map["$label"]="$ssid"
+        sec_map["$label"]="$sec"
+        active_map["$label"]="$is_act"
+    done < <(build_network_list "$RESCAN_MODE")
+    RESCAN_MODE="auto"
+
+    chosen="$(printf '%s\n' "${menu_lines[@]}" | rofi_menu "  Wi-Fi" "$mesg")" || exit 0
+
+    case "$chosen" in
+        "󰖪  Disconnect ("*)
+            if nmcli connection down id "$active_conn" >/dev/null 2>&1; then
+                notify "Disconnected from $active_conn"
+            else
+                notify "Failed to disconnect $active_conn" --urgency=critical
+            fi
+            exit 0
+            ;;
+        "󰑐  Rescan networks")
+            RESCAN_MODE="yes"
+            continue
+            ;;
+        "󰤭  Turn Wi-Fi Off")
+            nmcli radio wifi off
+            notify "Wi-Fi turned off"
+            exit 0
+            ;;
+        *)
+            if [ -n "${ssid_map[$chosen]:-}" ]; then
+                if [ "${active_map[$chosen]}" = "1" ]; then
+                    notify "Already connected to ${ssid_map[$chosen]}"
+                else
+                    connect_ssid "${ssid_map[$chosen]}" "${sec_map[$chosen]}"
+                fi
+            fi
+            exit 0
+            ;;
+    esac
+done
