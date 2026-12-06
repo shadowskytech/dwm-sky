@@ -1,19 +1,43 @@
 #!/usr/bin/env bash
-# dwm-mixer — Launch wiremix in the detected terminal, falling back to pavucontrol.
+# dwm-mixer — Launch wiremix in the configured/detected terminal, falling back to pavucontrol.
 set -u
 
 TITLE="Volume Control"
 
+launch_in_term() {
+    local term="$1"
+    command -v "$term" >/dev/null 2>&1 || return 1
+    case "$term" in
+        ghostty)   exec ghostty --title="$TITLE" -e wiremix ;;
+        kitty)     exec kitty --title "$TITLE" wiremix ;;
+        alacritty) exec alacritty -T "$TITLE" -o window.dimensions.lines=32 -e wiremix ;;
+        st)        exec st -t "$TITLE" -e wiremix ;;
+        xterm)     exec xterm -T "$TITLE" -e wiremix ;;
+    esac
+    return 1
+}
+
 if command -v wiremix >/dev/null 2>&1; then
+    hotkeys="${XDG_CONFIG_HOME:-$HOME/.config}/dwm-sky/hotkeys.toml"
+    cfg_term=""
+    if [[ -r "$hotkeys" ]]; then
+        cfg_term=$(awk '
+            /^\[vars\]/ { in_vars=1; next }
+            /^\[/       { in_vars=0 }
+            in_vars && /^[[:space:]]*terminal[[:space:]]*=/ {
+                v=$0
+                sub(/^[^=]*=[[:space:]]*/, "", v)
+                gsub(/"/, "", v)
+                sub(/[[:space:]]+#.*$/, "", v)
+                gsub(/[[:space:]]+/, "", v)
+                print v
+                exit
+            }
+        ' "$hotkeys" 2>/dev/null || true)
+    fi
+    [[ -n "$cfg_term" ]] && launch_in_term "$cfg_term"
     for term in ghostty kitty alacritty st xterm; do
-        command -v "$term" >/dev/null 2>&1 || continue
-        case "$term" in
-            ghostty)   exec ghostty --title="$TITLE" -e wiremix ;;
-            kitty)     exec kitty --title "$TITLE" wiremix ;;
-            alacritty) exec alacritty -T "$TITLE" -o window.dimensions.lines=32 -e wiremix ;;
-            st)        exec st -t "$TITLE" -e wiremix ;;
-            xterm)     exec xterm -T "$TITLE" -e wiremix ;;
-        esac
+        launch_in_term "$term"
     done
 fi
 

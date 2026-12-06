@@ -216,7 +216,7 @@ if [[ -n "$ROFI_THEME" && -f "$ROFI_CFG" ]]; then
     fi
 fi
 ROFI_CC_THEME="${XDG_CONFIG_HOME:-$HOME/.config}/rofi/themes/controlcenter.rasi"
-if [[ -n "$ROFI_THEME" && -d "$(dirname "$ROFI_CC_THEME")" ]]; then
+if [[ -n "$ROFI_THEME" && -f "$(dirname "$ROFI_CC_THEME")/$ROFI_THEME.rasi" ]]; then
     # Overwrite cleanly so legacy hardcoded-Nord copies migrate automatically.
     rm -f "$ROFI_CC_THEME"
     cat > "$ROFI_CC_THEME" <<EOF

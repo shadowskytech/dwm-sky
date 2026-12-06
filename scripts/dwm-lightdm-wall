@@ -108,14 +108,16 @@ case "$ext" in
     *) die "Unsupported format '.$ext' (LightDM greeter needs .jpg, .jpeg, or .png)." ;;
 esac
 
-dst="/usr/share/pixmaps/dwm-sky.$ext"
+dst="/usr/share/pixmaps/dwm-sky-bg.$ext"
 
 run_privileged sh -c '
     set -eu
     src="$1"
     dst="$2"
+    tmp=""
+    trap '\''rm -f "${tmp:-}"'\'' EXIT
     install -Dm644 "$src" "$dst"
-    for f in /usr/share/pixmaps/dwm-sky.jpg /usr/share/pixmaps/dwm-sky.jpeg /usr/share/pixmaps/dwm-sky.png; do
+    for f in /usr/share/pixmaps/dwm-sky-bg.jpg /usr/share/pixmaps/dwm-sky-bg.jpeg /usr/share/pixmaps/dwm-sky-bg.png; do
         [ "$f" = "$dst" ] || rm -f "$f"
     done
     for cfg in /etc/lightdm/slick-greeter.conf /etc/lightdm/lightdm-gtk-greeter.conf; do
@@ -129,6 +131,7 @@ run_privileged sh -c '
         " "$cfg" > "$tmp"
         chmod 644 "$tmp"
         mv "$tmp" "$cfg"
+        tmp=""
     done
 ' _ "$src" "$dst" || die "Failed to update LightDM wallpaper (authentication cancelled or permission error)."
 
