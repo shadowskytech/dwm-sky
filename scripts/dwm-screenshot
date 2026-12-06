@@ -1,38 +1,107 @@
-#!/bin/bash
-# ─────────────────────────────────────────────────────────
-# dwm-screenshot — Portable flameshot wrapper for dwm-sky
-# Detects screenshot directory at runtime via XDG.
+#!/usr/bin/env bash
+# dwm-screenshot — Maim + slop + xclip screenshot wrapper for dwm-sky.
 #
 # Usage:
-#   dwm-screenshot full    — capture full screen
-#   dwm-screenshot gui     — interactive region select
-#   dwm-screenshot clip    — region select to clipboard
-# ─────────────────────────────────────────────────────────
+#   dwm-screenshot full          — fullscreen → file + clipboard
+#   dwm-screenshot gui           — drag region → file + clipboard
+#   dwm-screenshot clip          — drag region → clipboard only
+#   dwm-screenshot delay [secs]  — wait SECS (default 3), then fullscreen (captures open Rofi/menus)
+#   dwm-screenshot menu          — Rofi picker for mouse-only use
+set -euo pipefail
 
-# Determine screenshot directory
-SCREENSHOT_DIR=""
-if command -v xdg-user-dir &>/dev/null; then
-    SCREENSHOT_DIR="$(xdg-user-dir PICTURES 2>/dev/null)/Screenshots"
+command -v maim >/dev/null 2>&1 || { echo "dwm-screenshot: maim is not installed." >&2; exit 1; }
+
+PIC_DIR=""
+if command -v xdg-user-dir >/dev/null 2>&1; then
+    PIC_DIR="$(xdg-user-dir PICTURES 2>/dev/null || true)"
 fi
-SCREENSHOT_DIR="${SCREENSHOT_DIR:-$HOME/Pictures/Screenshots}"
+OUT_DIR="${PIC_DIR:-$HOME/Pictures}/Screenshots"
 
-# Create directory if it doesn't exist
-mkdir -p "$SCREENSHOT_DIR"
+notify() {
+    command -v notify-send >/dev/null 2>&1 && notify-send -a "dwm-screenshot" "$@" 2>/dev/null || true
+}
 
-ACTION="${1:-gui}"
+copy_png() {
+    local file="$1"
+    if command -v xclip >/dev/null 2>&1; then
+        xclip -selection clipboard -t image/png -i "$file" </dev/null >/dev/null 2>&1
+    fi
+}
 
-case "$ACTION" in
-    full)
-        flameshot full -p "$SCREENSHOT_DIR"
-        ;;
-    gui)
-        flameshot gui -p "$SCREENSHOT_DIR"
-        ;;
-    clip)
-        flameshot gui --clipboard
-        ;;
+take_full() {
+    local delay="${1:-0}"
+    [ "$delay" != "0" ] && sleep "$delay"
+    mkdir -p "$OUT_DIR"
+    local out="$OUT_DIR/screenshot-$(date +%Y-%m-%d_%H-%M-%S).png"
+    if maim -u "$out" 2>/dev/null && [ -s "$out" ]; then
+        copy_png "$out"
+        notify "Screenshot saved" "${out##*/}"
+    else
+        rm -f "$out"
+        notify "Screenshot failed" --urgency=critical
+        return 1
+    fi
+}
+
+take_region_file() {
+    command -v slop >/dev/null 2>&1 || { notify "slop is not installed" --urgency=critical; return 1; }
+    mkdir -p "$OUT_DIR"
+    local out="$OUT_DIR/screenshot-$(date +%Y-%m-%d_%H-%M-%S).png"
+    if maim -u -s "$out" 2>/dev/null && [ -s "$out" ]; then
+        copy_png "$out"
+        notify "Screenshot saved" "${out##*/}"
+    else
+        rm -f "$out"
+        return 0
+    fi
+}
+
+take_region_clip() {
+    command -v slop >/dev/null 2>&1 || { notify "slop is not installed" --urgency=critical; return 1; }
+    local tmp
+    tmp=$(mktemp --suffix=.png)
+    if maim -u -s "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+        copy_png "$tmp"
+        rm -f "$tmp"
+        notify "Screenshot copied to clipboard"
+    else
+        rm -f "$tmp"
+        return 0
+    fi
+}
+
+show_menu() {
+    command -v rofi >/dev/null 2>&1 || { notify "rofi is not installed" --urgency=critical; return 1; }
+    local theme=""
+    for dir in "$HOME/.config/rofi/themes" "$HOME/.local/share/dwm-sky/config/rofi/themes"; do
+        [ -f "$dir/controlcenter.rasi" ] && { theme="$dir/controlcenter.rasi"; break; }
+    done
+    local args=(-dmenu -i -p "  Screenshot" -hover-select -me-select-entry "" -me-accept-entry "MousePrimary" -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary")
+    [ -n "$theme" ] && args+=(-theme "$theme")
+
+    local chosen
+    chosen=$(printf '%s\n' \
+        "󰒉  Area → Clipboard" \
+        "󰩭  Area → File" \
+        "󰍹  Fullscreen" \
+        "󰔛  Fullscreen in 3s (for Rofi/menus)" | rofi "${args[@]}" -mesg "Saves to $OUT_DIR") || return 0
+
+    case "$chosen" in
+        *"Clipboard"*)    sleep 0.2; take_region_clip ;;
+        *"Area → File"*)  sleep 0.2; take_region_file ;;
+        *"in 3s"*)        take_full 3 ;;
+        *"Fullscreen"*)   sleep 0.2; take_full 0 ;;
+    esac
+}
+
+case "${1:-gui}" in
+    full)  take_full 0 ;;
+    gui)   take_region_file ;;
+    clip)  take_region_clip ;;
+    delay) take_full "${2:-3}" ;;
+    menu)  show_menu ;;
     *)
-        echo "Usage: $0 {full|gui|clip}"
+        echo "Usage: dwm-screenshot {full|gui|clip|delay [secs]|menu}" >&2
         exit 1
         ;;
 esac

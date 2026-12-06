@@ -284,12 +284,5 @@ if command -v dbus-update-activation-environment &>/dev/null; then
     dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME="qt5ct:qt6ct" XCURSOR_THEME="Bibata-Modern-Ice" XCURSOR_SIZE="24" 2>/dev/null || true
 fi
 
-# Restart flameshot so its tray icon picks up the new theme
-if [[ "$NO_RESTART" -eq 0 ]] && pgrep -x flameshot &>/dev/null; then
-    pkill -x flameshot 2>/dev/null || true
-    sleep 0.3
-    QT_QPA_PLATFORMTHEME="qt5ct:qt6ct" flameshot &
-fi
-
 
 echo "theme-apply: applied theme '$THEME_NAME'"

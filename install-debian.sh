@@ -68,7 +68,8 @@ apt_install \
     picom \
     dunst \
     feh \
-    flameshot \
+    maim \
+    slop \
     dex \
     alsa-utils \
     i3lock \
