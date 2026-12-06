@@ -34,17 +34,18 @@ menu() {
         -hover-select -me-select-entry "" -me-accept-entry "MousePrimary"
         -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary"
     )
-    [ -n "$THEME_FILE" ] && args+=(-theme "$THEME_FILE")
+    [ -n "$THEME_FILE" ] && args+=(-theme "$THEME_FILE" -theme-str 'listview { lines: 14; }')
     [ -n "$mesg" ] && args+=(-mesg "$mesg")
     rofi "${args[@]}"
 }
 
 run_helper() {
     local name="$1"
+    shift
     if command -v "$name" >/dev/null 2>&1; then
-        "$name" || true
+        "$name" "$@" || true
     elif [ -x "$SCRIPT_DIR/$name" ]; then
-        "$SCRIPT_DIR/$name" || true
+        "$SCRIPT_DIR/$name" "$@" || true
     else
         notify "$name not found" --urgency=critical
     fi
@@ -169,6 +170,9 @@ main() {
     local items=(
         "󰸌  Switch Theme"
         "󰤨  Wi-Fi Networks"
+        "󰹑  Screenshot"
+        "󰕧  Screen Record"
+        "󰅌  Clipboard"
         "󰌌  Keybindings"
         "󰸉  Random Wallpaper"
         "󰕾  Audio Settings"
@@ -186,6 +190,9 @@ main() {
         case "$chosen" in
             *"Switch Theme"*)      switch_theme || continue ;;
             *"Wi-Fi Networks"*)    run_helper dwm-wifi ;;
+            *"Screenshot"*)        run_helper dwm-screenshot menu ;;
+            *"Screen Record"*)     run_helper dwm-record menu ;;
+            *"Clipboard"*)         run_helper dwm-clipboard toggle ;;
             *"Keybindings"*)       run_helper dwm-keybinds ;;
             *"Random Wallpaper"*)  randomize_wallpaper ;;
             *"Audio Settings"*)    launch_gui pavucontrol ;;
