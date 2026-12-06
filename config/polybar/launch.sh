@@ -23,9 +23,10 @@ LAPTOP_CONFIG_FILE="$CONFIG_DIR/themes/$THEME/laptop-config.ini"
 
 if command ls /sys/class/power_supply/ 2>/dev/null | command grep -q '^BAT'; then
 	CONFIG_FILE=$LAPTOP_CONFIG_FILE
-	# Detect battery and adapter names for polybar battery module
+	# Detect battery, adapter, and backlight names for polybar laptop modules
 	export DWM_BATTERY=$(command ls /sys/class/power_supply/ 2>/dev/null | command grep -E '^BAT[0-9]' | head -1)
 	export DWM_ADAPTER=$(command ls /sys/class/power_supply/ 2>/dev/null | command grep -Ev '^BAT' | head -1)
+	export DWM_BACKLIGHT=$(command ls /sys/class/backlight/ 2>/dev/null | head -1)
 fi
 
 # Check if xrandr is available and get monitor list
