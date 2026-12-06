@@ -15,7 +15,7 @@
 
 set -euo pipefail
 
-REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+REPO_DIR="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)"
 DWM_BIN="$REPO_DIR/dwm"
 DWM_HANG_SECS="${DWM_HANG_SECS:-3}"  # how long dwm must remain alive
 

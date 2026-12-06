@@ -7,7 +7,7 @@ POLYBAR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/polybar"
 CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/dwm-sky"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/dwm-sky"
 BG_DIR="$HOME/Pictures/backgrounds"
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
 
 if ! command -v rofi >/dev/null 2>&1; then
     echo "dwm-controlcenter: rofi is not installed." >&2

@@ -74,7 +74,7 @@ install-user:
 	for dir in config/*/; do \
 		b=$$(basename "$$dir"); \
 		mkdir -p "${CFG_DIR}/$$b"; \
-		(cd "$$dir" && find . -type f -o -type l | while IFS= read -r f; do \
+		(CDPATH='' cd "$$dir" && find . -type f -o -type l | while IFS= read -r f; do \
 			f="$${f#./}"; \
 			dst="${CFG_DIR}/$$b/$$f"; \
 			test -e "$$dst" || { mkdir -p "$$(dirname "$$dst")" && cp -aL "$$f" "$$dst"; }; \

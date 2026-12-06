@@ -9,7 +9,7 @@ if pgrep -u $UID -x polybar >/dev/null 2>&1; then
 fi
 
 # Determine config path: prefer ~/.config/polybar (installed), fallback to repo location
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
 if [ -f "$HOME/.config/polybar/themes/$THEME/config.ini" ]; then
     CONFIG_DIR="$HOME/.config/polybar"
 elif [ -f "$SCRIPT_DIR/themes/$THEME/config.ini" ]; then

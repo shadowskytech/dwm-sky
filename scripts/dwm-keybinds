@@ -88,7 +88,7 @@ fi
 THEME_FILE=""
 for dir in "$HOME/.config/rofi/themes" \
            "$HOME/.local/share/dwm-sky/config/rofi/themes" \
-           "$(cd "$(dirname "$0")/../config/rofi/themes" 2>/dev/null && pwd || true)"; do
+           "$(CDPATH='' cd "$(dirname "$0")/../config/rofi/themes" 2>/dev/null && pwd || true)"; do
     if [[ -n "$dir" && -f "$dir/controlcenter.rasi" ]]; then
         THEME_FILE="$dir/controlcenter.rasi"
         break
