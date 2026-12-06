@@ -63,7 +63,7 @@ keys = [
   { mod="SUPER",            key="r",       desc="App launcher",            func="spawn",       exec=["rofi", "-show", "drun"] },
   { mod="SUPER",            key="x",       desc="Terminal",                func="spawn",       exec=["$terminal"] },
   { mod="SUPER",            key="w",       desc="Looking Glass (VM)",      func="spawn",       cmd="looking-glass-client -F" },
-  { mod="SUPER SHIFT",      key="w",       desc="Randomize wallpaper",     func="spawn",       cmd="feh --randomize --bg-fill ~/Pictures/backgrounds/*" },
+  { mod="SUPER SHIFT",      key="w",       desc="Randomize wallpaper",     func="spawn",       cmd="find \"$HOME/Pictures/backgrounds\" -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) | shuf -n 1 | xargs -r feh --bg-fill" },
 
   # ── Web apps ─────────────────────────────────────────────────────────────────
   { mod="SUPER",            key="a",       desc="ChatGPT",                 func="spawn",       exec=["$webapp", "https://chatgpt.com"] },
@@ -90,10 +90,14 @@ keys = [
   { mod="SUPER CTRL",       key="r",       desc="Restart Proton/Steam",    func="spawn",       cmd="protonrestart" },
   { mod="SUPER SHIFT",      key="n",       desc="Toggle nightlight",       func="spawn",       cmd="nightlight" },
 
-  # ── Volume  (no modifier — press the media key directly) ─────────────────────
-  { mod="SUPER CTRL",                 key="Up",   desc="Volume up",     func="spawn",  cmd="amixer sset Master 5%+ unmute" },
-  { mod="SUPER CTRL",                 key="Down",   desc="Volume down",   func="spawn",  cmd="amixer sset Master 5%- unmute" },
-  { mod="SUPER CTRL",                 key="m",          desc="Mute toggle",   func="spawn",  cmd="amixer sset Master toggle" },
+  # ── Volume & Mute (PipeWire via dwm-audio) ────────────────────────────────────
+  { mod="SUPER CTRL",                 key="Up",                   desc="Volume up (5%)",       func="spawn",  cmd="dwm-audio up 5" },
+  { mod="SUPER CTRL",                 key="Down",                 desc="Volume down (5%)",     func="spawn",  cmd="dwm-audio down 5" },
+  { mod="SUPER CTRL",                 key="m",                    desc="Mute toggle",          func="spawn",  cmd="dwm-audio mute" },
+  { mod="",                           key="XF86AudioMute",        desc="Speaker mute key",     func="spawn",  cmd="dwm-audio mute" },
+  { mod="",                           key="XF86AudioMicMute",     desc="Mic mute key",         func="spawn",  cmd="dwm-audio mic" },
+  { mod="",                           key="XF86AudioRaiseVolume", desc="Volume up key",        func="spawn",  cmd="dwm-audio up 5" },
+  { mod="",                           key="XF86AudioLowerVolume", desc="Volume down key",      func="spawn",  cmd="dwm-audio down 5" },
   
    # media keys
   { mod="SUPER CTRL",                 key="x",   desc="play/pause",func="spawn",  cmd="playerctl play-pause" },
@@ -101,12 +105,14 @@ keys = [
   { mod="SUPER CTRL",                 key="z",   desc="prev",     func="spawn",  cmd="playerctl previous" },
   
   # precise Volume Control
-  { mod="CTRL ALT",                 key="Up",   desc="Volume up",     func="spawn",  cmd="amixer sset Master 1%+ unmute" },
-  { mod="CTRL ALT",                 key="Down",   desc="Volume down",   func="spawn",  cmd="amixer sset Master 1%- unmute" },
+  { mod="CTRL ALT",                   key="Up",   desc="Volume up (1%)",       func="spawn",  cmd="dwm-audio up 1" },
+  { mod="CTRL ALT",                   key="Down", desc="Volume down (1%)",     func="spawn",  cmd="dwm-audio down 1" },
 
   # ── Brightness ────────────────────────────────────────────────────────────────
-  { mod="SUPER SHIFT",                 key="Up",    desc="Brightness +",  func="spawn",  cmd="brightnessctl set 10%+" },
-  { mod="SUPER SHIFT",                 key="Down",  desc="Brightness -",  func="spawn",  cmd="brightnessctl set 10%-" },
+  { mod="SUPER SHIFT",                key="Up",                    desc="Brightness +",        func="spawn",  cmd="brightnessctl set 10%+" },
+  { mod="SUPER SHIFT",                key="Down",                  desc="Brightness -",        func="spawn",  cmd="brightnessctl set 10%-" },
+  { mod="",                           key="XF86MonBrightnessUp",   desc="Brightness up key",   func="spawn",  cmd="brightnessctl set 10%+" },
+  { mod="",                           key="XF86MonBrightnessDown", desc="Brightness down key", func="spawn",  cmd="brightnessctl set 10%-" },
 
   # precise brightnessctl
   { mod="CTRL SHIFT",                 key="Up",    desc="Brightness +",  func="spawn",  cmd="brightnessctl set 1%+" },
@@ -164,7 +170,6 @@ keys = [
   { mod="SUPER SHIFT",  key="f",  desc="Firefox",   func="spawn",  exec=["firefox"] },
   { mod="SUPER SHIFT",  key="c",  desc="VS Codium", func="spawn",  exec=["codium"] },
   { mod="SUPER",        key="c",  desc="VS Code",   func="spawn",  exec=["code"] },
-  { mod="SUPER SHIFT",  key="s",  desc="Screenshot",func="spawn",  cmd="scrot -s ~/Pictures/screenshot.png" },
   { mod="SUPER",        key="o", desc="Obsidian",    func="spawn", cmd="obsidian &" },
 ]
 
