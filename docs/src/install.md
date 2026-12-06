@@ -1,6 +1,6 @@
 # Installation
 
-> Arch Linux (or an Arch-based distro) with Xorg is required.
+> Arch Linux (or an Arch-based distro) and Debian/Ubuntu with Xorg are supported. For the single-page end-to-end reference, see [Complete Setup Handbook](../SETUP.md).
 
 ## Quick Install (Recommended)
 
@@ -38,7 +38,10 @@ sudo pacman -S --needed xorg-server xorg-xinit xorg-xrandr xorg-xsetroot xorg-xs
 
 **Runtime:**
 ```bash
-sudo pacman -S --needed rofi picom dunst feh flameshot dex mate-polkit alsa-utils noto-fonts-emoji ttf-meslo-nerd
+sudo pacman -S --needed rofi picom dunst feh maim slop xclip xdotool dex mate-polkit \
+  pipewire pipewire-pulse wireplumber pavucontrol alsa-utils brightnessctl slock xss-lock \
+  copyq playerctl xsettingsd xdg-utils networkmanager libnotify gnome-keyring thunar \
+  ffmpeg gpu-screen-recorder python noto-fonts-emoji ttf-meslo-nerd
 ```
 
 **Terminal** (pick one — `dwm-terminal` auto-detects `ghostty`, `kitty`, `alacritty`, `st`, or `xterm`):
@@ -56,14 +59,25 @@ sudo pacman -S polybar
 ```bash
 git clone https://github.com/shadowskytech/dwm-sky.git
 cd dwm-sky
-cp config.def.h config.h
 make
 sudo make install
 ```
 
-### 3. Fonts
+> `make install` installs `/usr/local/bin/dwm` + `/usr/share/xsessions/dwm.desktop` and runs `make install-user` to sync `~/.local/share/dwm-sky`, copy default configs into `~/.config/` (without overwriting existing files), and symlink helper scripts into `~/.local/bin/`.
 
-Polybar icon fonts are bundled in `config/polybar/fonts/`:
+### 3. Laptop Backlight udev Rule (Optional for Laptops)
+
+To allow Polybar scroll-wheel brightness control without `sudo`:
+```bash
+echo 'ACTION=="add|change", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys/class/backlight/%k/brightness", RUN+="/bin/chmod g+w /sys/class/backlight/%k/brightness"' | sudo tee /etc/udev/rules.d/90-backlight.rules
+sudo udevadm control --reload-rules && sudo udevadm trigger -c add -s backlight
+sudo usermod -aG video "$USER"
+```
+Log out and back in for `video` group membership to apply.
+
+### 4. Fonts
+
+Polybar icon fonts (`DwmSkyLogo` and icon fonts) are installed by `make install-user` into `~/.local/share/fonts/`. Manual copy if needed:
 ```bash
 mkdir -p ~/.local/share/fonts
 cp -r config/polybar/fonts/* ~/.local/share/fonts/
@@ -76,7 +90,7 @@ fc-cache -fv
 ./install.sh
 ```
 
-The script handles all dependency installation, font copying, and config placement.
+The script handles all dependency installation, font copying, backlight `udev` rule + `video` group setup, and config placement. Verify anytime with `bash scripts/check-deps.sh`.
 
 ## Starting dwm
 

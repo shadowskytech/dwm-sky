@@ -1,55 +1,30 @@
 # Control Center
 
-The Control Center is a rofi-based menu providing system health, quick actions, appearance settings, and more.
+The Control Center is a flat Rofi quick-menu for theme switching, capture tools, Wi-Fi, system checks, and quick toggles.
 
-**Open:** <kbd>Super</kbd> + <kbd>F1</kbd> — or run `dwm-controlcenter` from a terminal.
+**Open:** `Super` + `F1`, click the Polybar left logo, or run `dwm-controlcenter` from a terminal.
 
-Navigate with arrow keys or type to filter. Press <kbd>Esc</kbd> or <kbd>←</kbd> to go back.
+Navigate by hovering/clicking or typing to filter. Press `Esc` or right-click to cancel.
 
 ---
 
-## Modules
+## Menu Actions
 
-### System Health
-
-Runs a full dependency check and reports:
-
-- Build tools (`cc`, `make`) and required libraries
-- Xorg / Xlibre installation
-- Runtime programs: rofi, picom, dunst, feh, flameshot, polybar
-- Terminal emulators (ghostty, alacritty, kitty, st)
-- Fonts: MesloLGS Nerd, Noto Color Emoji
-- Running services: picom, dunst, polybar, NetworkManager
-- Config paths: `.xinitrc`, polybar dir, rofi dir, wallpaper folder
-
-Selecting a failed item offers to run `install.sh` (auto-fix) or `check-deps.sh` (details).
-
-### Quick Actions
-
-| Action | Description |
-|--------|-------------|
-| Restart Picom | Kill and relaunch the compositor |
-| Restart Dunst | Kill and relaunch the notification daemon |
-| Restart Polybar | Relaunch using `~/.config/polybar/launch.sh` |
-| Reload Wallpaper | Randomize from `~/Pictures/backgrounds/` |
-| Toggle Compositor | Start or stop picom |
-| Restart NetworkManager | `sudo systemctl restart NetworkManager` |
-| Run Dependency Check | Opens `check-deps.sh` in a terminal |
-| Install Missing Deps | Runs `install.sh` in a terminal |
-
-### Appearance
-
-| Action | Description |
-|--------|-------------|
-| Select Theme | Pick from all themes defined in `themes.toml` |
-| Randomize Wallpaper | Random image from `~/Pictures/backgrounds/` |
-| Open Wallpaper Folder | Open folder in file manager |
-| Edit Polybar Config | Open polybar config in `$EDITOR` |
-| GTK Theme Settings | Launch `nwg-look` for GTK theming |
-
-### Keybind Viewer
-
-Displays all bindings from `hotkeys.toml` in a searchable rofi list. Same as pressing <kbd>Super</kbd> + <kbd>/</kbd>.
+| Entry | Action |
+|---|---|
+| **Switch Theme** | Pick from all `[theme.*]` entries in `~/.config/dwm-sky/themes.toml` and apply live |
+| **Wi-Fi Networks** | Launch `dwm-wifi` (`nmcli` Rofi manager) |
+| **Screenshot** | Open `dwm-screenshot menu` (Area → Clip/File, Fullscreen, Fullscreen in 3s for Rofi/menus) |
+| **Screen Record** | Open `dwm-record menu` (Start/Stop, desktop vs mic audio via `gpu-screen-recorder` / `ffmpeg`) |
+| **Clipboard** | Toggle `dwm-clipboard` (`copyq` history modal) |
+| **Keybindings** | Open `dwm-keybinds` searchable cheatsheet |
+| **Random Wallpaper** | Pick a random image from `~/Pictures/backgrounds/` via `feh` |
+| **Audio Settings** | Launch `pavucontrol` |
+| **GTK Appearance** | Launch `nwg-look` |
+| **Toggle Compositor** | Start or stop `picom` |
+| **Restart Polybar** | Relaunch `~/.config/polybar/launch.sh` |
+| **Validate Configs** | Parse `~/.config/dwm-sky/{hotkeys,themes,window-rules}.toml` with Python `tomllib` |
+| **System Check (Terminal)** | Open `scripts/check-deps.sh` in your detected terminal |
 
 ---
 
@@ -59,4 +34,4 @@ Displays all bindings from `hotkeys.toml` in a searchable rofi list. Same as pre
 dwm-controlcenter
 ```
 
-The script auto-detects your terminal emulator (ghostty → alacritty → kitty → st → xterm) and uses the active rofi theme from `~/.config/rofi/themes/controlcenter.rasi`.
+Uses `~/.config/rofi/themes/controlcenter.rasi` (falling back to `~/.local/share/dwm-sky/config/rofi/themes/controlcenter.rasi` or the repo checkout).

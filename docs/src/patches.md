@@ -39,16 +39,15 @@ Three fullscreen modes available:
 
 | Mode | Keys | Description |
 |------|------|-------------|
-| True fullscreen | `Super` + `M` | Hides bar, takes full screen |
-| Fake fullscreen | `Super` + `Shift` + `Y` | Looks fullscreen, bar still usable |
-| Monocle layout | — | Single window view, bar visible |
+| True fullscreen | `Super` + `F` | Toggle fullscreen |
+| Monocle / Floating | `Super` + `Space` | Toggle float/tile per window |
 
 ---
 
 ## Bar & EWMH
 
 ### Polybar Integration
-The built-in dwm bar is replaced by Polybar. dwm-sky feeds tag and window data to Polybar via EWMH atoms, keeping it fully informed.
+The built-in dwm bar is replaced by Polybar (`~/.config/polybar/launch.sh`). dwm-sky feeds tag and window data to Polybar via EWMH atoms, and automatically selects `config.ini` on desktops or `laptop-config.ini` (battery, adapter, scroll-wheel backlight) when `/sys/class/power_supply/BAT*` is detected.
 
 Multi-monitor support: each monitor gets its own Polybar instance. The primary monitor hosts the system tray and EWMH tag reporting.
 
@@ -69,34 +68,37 @@ A built-in system tray is compiled in. It is disabled by default when Polybar is
 When only one window is visible on a tag, its border is automatically removed for a cleaner look. Borders return when a second window appears.
 
 ### Cursor Warp
-When focus moves to a different window or monitor (via keyboard), the mouse cursor warps to the center of the newly focused window.
+When focus moves to a different window or monitor via focus commands, the mouse cursor warps to the center of the newly focused window (controlled by `cursorwarp` in `config.h`). Clicking workspace pills (`dwm-view`) intentionally preserves your pointer position on the bar.
 
 ---
 
 ## Live Configuration
 
-### TOML Hotkeys (`hotkeys.toml`)
-Keybindings are parsed from `config/hotkeys.toml` at runtime. Edit and save — bindings update without recompiling or restarting dwm.
-
-### TOML Themes (`themes.toml`)
-Colors for dwm, terminal, rofi, and polybar are all sourced from `config/themes.toml`. Save the file to apply a new theme instantly across all apps.
+### TOML Hotkeys, Themes & Rules (`~/.config/dwm-sky/*.toml`)
+Keybindings (`hotkeys.toml`), themes (`themes.toml`), and window rules (`window-rules.toml`) are parsed at runtime. Edit and save — changes update without recompiling or restarting dwm.
 
 ---
 
 ## Scripts & Utilities
 
+All scripts in `scripts/` (except `autostart*`) are symlinked into `~/.local/bin/` by `make install-user`:
+
 | Script | Description |
 |--------|-------------|
-| `dwm-controlcenter` | Rofi-based control center (`Super`+`F1`) |
+| `dwm-controlcenter` | Flat Rofi quick-menu (`Super`+`F1` or Polybar logo) |
 | `dwm-keybinds` | Searchable keybind viewer (`Super`+`/`) |
-| `dwm-screenshot` | Wrapper for flameshot (full, gui, clip modes) |
-| `theme-apply.sh` | Applies active theme from `themes.toml` to all apps |
-| `webapp-create` | Creates a web app shortcut |
-| `webapp-launch` | Launches a URL as a standalone web app window |
-| `autostart.sh` | Runs programs on dwm start |
-| `check-deps.sh` | Checks all required dependencies |
-| `active-audio` | Displays active audio device in Polybar |
-| `disable-powersaving` | Disables DPMS and screen blanking |
+| `dwm-screenshot` | Wrapper for `maim` + `slop` + `xclip` (`full`, `gui`, `clip`, `delay`, `menu`) |
+| `dwm-record` | Screen recorder toggle (`gpu-screen-recorder` with `ffmpeg` fallback) |
+| `dwm-audio` | PipeWire/Pulse volume & mute with Dunst OSD (`wpctl` / `pactl` / `amixer`) |
+| `dwm-wifi` | `nmcli` Rofi Wi-Fi manager (also bound to Polybar `wlan` module) |
+| `dwm-view` | EWMH workspace switcher used by Polybar numbered pills |
+| `dwm-clipboard` | `copyq` modal toggle (`Super`+`V`) |
+| `dwm-lock` | Screen locker (`slock` / `i3lock` fallback) |
+| `dwm-terminal` | Auto-detects `ghostty`, `kitty`, `alacritty`, `st`, `xterm` |
+| `theme-apply.sh` | Applies active theme from `themes.toml` across all apps |
+| `webapp-create` / `webapp-launch` | Create and launch standalone browser web app windows |
+| `autostart.sh` | Unified X11 session autostart (`~/.local/share/dwm-sky/scripts/autostart.sh`) |
+| `check-deps.sh` | Checks build, X11, runtime, font, session, and backlight group deps |
 
 ---
 

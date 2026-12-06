@@ -1,13 +1,14 @@
 # Configuration
 
-dwm-sky uses two TOML config files that **live-reload on save** — no recompile needed for most changes.
+dwm-sky uses three TOML config files in `~/.config/dwm-sky/` that **live-reload on save** — no recompile needed for most changes.
 
 | File | Purpose |
 |------|---------|
-| `config/hotkeys.toml` | All keybindings |
-| `config/themes.toml` | Colors, themes, border size |
+| `~/.config/dwm-sky/hotkeys.toml` | All keybindings & mouse buttons |
+| `~/.config/dwm-sky/themes.toml` | Colors, themes, border size |
+| `~/.config/dwm-sky/window-rules.toml` | Window swallowing, floating, tag/monitor placement |
 
-For deeper changes (window rules, fonts, refresh rate), edit `config.h` and run `make && sudo make install`.
+For compile-time options (`refresh_rate`, `cursorwarp`, fallback bar settings), edit `config.h` and run `make && sudo make install`. Helper scripts live in `scripts/` and are symlinked into `~/.local/bin/`, so edits to scripts apply immediately without reinstalling.
 
 ---
 
@@ -32,9 +33,18 @@ make && sudo make install
 | `keys[]` | Fallback static keybinds (prefer `hotkeys.toml`) |
 | `MODKEY` | `Mod4Mask` = Super, `Mod1Mask` = Alt |
 
-### Window Rules
+### Window Rules (Live TOML & `config.h`)
 
-Rules in `config.h` let you assign windows to specific tags or force float:
+Prefer `~/.config/dwm-sky/window-rules.toml` for day-to-day window rules (live reloads on save):
+
+```toml
+rules = [
+  { class="copyq",   isfloating=1, iscentered=0 },
+  { class="firefox", tags=2 },
+]
+```
+
+Inspect a window's exact class/instance/title with `xprop | grep -E "WM_CLASS|WM_NAME"`. Compile-time fallback rules also live in `config.h`:
 
 ```c
 /* class      instance  title   tags mask  isfloating  isterminal  noswallow  monitor */
@@ -50,7 +60,7 @@ Add or change bindings without recompiling. Save the file and they apply instant
 
 ```toml
 [vars]
-terminal = "ghostty"
+terminal = "dwm-terminal"
 webapp   = "webapp-launch"
 
 keys = [

@@ -32,7 +32,7 @@ Three layouts are available — switch between them instantly.
 | Layout | Keys |
 |--------|------|
 | Tiling (master + stack) | `Super` + `T` |
-| Floating | `Super` + `Shift` + `M` |
-| Fullscreen (monocle) | `Super` + `M` |
+| Toggle floating | `Super` + `Space` |
+| Fullscreen | `Super` + `F` |
 
-See [Keybindings](./keybinds.md) for the full reference.
+See [Keybindings](./keybinds.md) and [Complete Setup Handbook](../SETUP.md) for the full reference.

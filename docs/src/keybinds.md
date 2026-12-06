@@ -1,31 +1,37 @@
 # Keybindings
 
-> Press <kbd>Super</kbd> + <kbd>/</kbd> inside dwm to open a live, searchable keybind viewer via rofi.
+> Press `Super` + `/` inside dwm to open a live, searchable keybind viewer (`dwm-keybinds`).
 
-**MODKEY** = <kbd>Super</kbd> (Windows key) in the shipped `config.h`.
+**MODKEY** = `Super` (Windows key).
 
-Bindings are defined in `config/hotkeys.toml` and reload instantly on save — no recompile needed.
+Bindings are defined in `~/.config/dwm-sky/hotkeys.toml` and reload instantly on save — no recompile needed.
 
 ---
 
-## Launchers
+## Launchers & Utilities
 
 | Keys | Action |
 |------|--------|
 | `Super` + `R` | App launcher (rofi) |
-| `Super` + `X` | Terminal |
-| `Super` + `E` | File manager |
-| `Super` + `B` | Browser |
-| `Super` + `/` | Keybind viewer |
-| `Super` + `F1` | Control Center |
+| `Super` + `X` | Terminal (`$terminal` → `dwm-terminal`) |
+| `Super` + `E` | File manager (`xdg-open .`) |
+| `Super` + `B` | Browser (`dwm-default-apps open https://`) |
+| `Super` + `V` | Clipboard history (`dwm-clipboard toggle`) |
+| `Super` + `/` | Keybind viewer (`dwm-keybinds`) |
+| `Super` + `F1` | Control Center (`dwm-controlcenter`) |
+| `Super` + `Shift` + `W` | Randomize wallpaper |
+| `Super` + `F5` | Toggle compositor (`picom`) |
 
-## Screenshots
+## Screenshots & Screen Recording
 
 | Keys | Action |
 |------|--------|
-| `Super` + `P` | Full screenshot |
-| `Super` + `Shift` + `P` | Screenshot selection → file |
-| `Super` + `Ctrl` + `P` | Screenshot selection → clipboard |
+| `Super` + `P` | Fullscreen screenshot → `~/Pictures/Screenshots/` + clipboard |
+| `Super` + `Shift` + `P` | Screenshot region → file + clipboard (`maim -u -s`) |
+| `Super` + `Ctrl` + `P` | Screenshot region → clipboard only |
+| `Super` + `Shift` + `R` | Screen record toggle (`dwm-record toggle`) |
+
+> To capture an open Rofi menu, use **Control Center → Screenshot → Fullscreen in 3s** or `dwm-screenshot delay 3`.
 
 ## Web Apps
 
@@ -39,29 +45,21 @@ Bindings are defined in `config/hotkeys.toml` and reload instantly on save — n
 
 | Keys | Action |
 |------|--------|
-| `Super` + `J` | Focus next window |
-| `Super` + `K` | Focus previous window |
-| `Super` + `Shift` + `J` | Move window down in stack |
-| `Super` + `Shift` + `K` | Move window up in stack |
+| `Super` + `J` / `K` | Focus next / previous window |
+| `Super` + `Shift` + `J` / `K` | Move window down / up in stack |
 | `Super` + `Return` | Promote window to master |
 | `Super` + `Q` | Close window |
-| `Super` + `I` | Add window to master area |
-| `Super` + `D` | Remove window from master area |
-| `Super` + `H` | Shrink master area |
-| `Super` + `L` | Expand master area |
-| `Super` + `Shift` + `H` | Increase window cfact size |
-| `Super` + `Shift` + `L` | Decrease window cfact size |
-| `Super` + `Shift` + `O` | Reset window cfact |
+| `Super` + `I` / `D` | Add / remove window from master area |
+| `Super` + `H` / `L` | Shrink / expand master area |
+| `Super` + `Shift` + `H` / `L` / `O` | Grow / shrink / reset window cfact size |
 
 ## Layouts
 
 | Keys | Action |
 |------|--------|
 | `Super` + `T` | Tiling layout |
-| `Super` + `M` | Fullscreen (monocle) |
+| `Super` + `F` | Toggle fullscreen |
 | `Super` + `Space` | Toggle floating for window |
-| `Super` + `Shift` + `M` | Toggle floating for window |
-| `Super` + `Shift` + `Y` | Fake fullscreen (bar stays) |
 | `Super` + `Shift` + `B` | Toggle bar visibility |
 
 ## Tags (Workspaces)
@@ -79,26 +77,27 @@ Bindings are defined in `config/hotkeys.toml` and reload instantly on save — n
 
 | Keys | Action |
 |------|--------|
-| `Super` + `,` | Focus left monitor |
-| `Super` + `.` | Focus right monitor |
-| `Super` + `Shift` + `,` | Send window to left monitor |
-| `Super` + `Shift` + `.` | Send window to right monitor |
+| `Super` + `,` / `.` | Focus left / right monitor |
+| `Super` + `Shift` + `,` / `.` | Send window to left / right monitor |
 
-## Media Keys
+## Audio, Brightness & Media Keys
 
 | Keys | Action |
 |------|--------|
-| `XF86AudioRaiseVolume` | Volume up |
-| `XF86AudioLowerVolume` | Volume down |
-| `XF86AudioMute` | Mute toggle |
-| `XF86MonBrightnessUp` | Brightness up |
-| `XF86MonBrightnessDown` | Brightness down |
+| `Super` + `Ctrl` + `Up` / `Down` / `M` | Volume ±5% / mute toggle (`dwm-audio`) |
+| `Ctrl` + `Alt` + `Up` / `Down` | Fine volume ±1% |
+| `XF86AudioRaiseVolume` / `Lower` / `Mute` / `MicMute` | Hardware volume & mic mute |
+| `Super` + `Ctrl` + `X` / `C` / `Z` | Media play-pause / next / previous (`playerctl`) |
+| `Super` + `Shift` + `Up` / `Down` | Brightness ±10% (`brightnessctl`) |
+| `Ctrl` + `Shift` + `Up` / `Down` | Fine brightness ±1% |
+| `XF86MonBrightnessUp` / `Down` | Hardware brightness keys |
 
 ## Session & Power
 
 | Keys | Action |
 |------|--------|
 | `Super` + `Ctrl` + `Q` | Power menu |
+| `Super` + `Ctrl` + `Shift` + `L` | Lock screen (`dwm-lock`) |
 | `Super` + `Shift` + `Q` | Quit dwm |
 | `Super` + `Ctrl` + `Shift` + `R` | Reboot |
 | `Super` + `Ctrl` + `Shift` + `S` | Suspend |
@@ -110,20 +109,22 @@ Bindings are defined in `config/hotkeys.toml` and reload instantly on save — n
 | `Super` + Left drag | Move window |
 | `Super` + Middle click | Toggle floating |
 | `Super` + Right drag | Resize window |
+| Polybar workspace pills | Switch tag (`dwm-view`) |
 
 ---
 
 ## Customizing Keybinds
 
-Edit `config/hotkeys.toml` — changes take effect on save, no recompile required.
+Edit `~/.config/dwm-sky/hotkeys.toml` — changes take effect on save, no recompile required.
 
 ```toml
 [vars]
-terminal = "ghostty"
+terminal = "dwm-terminal"
+webapp   = "webapp-launch"
 
 keys = [
   { mod="SUPER SHIFT", key="f", desc="Firefox", func="spawn", exec=["firefox"] },
 ]
 ```
 
-See the comments in `hotkeys.toml` for a full list of `func` values and modifier syntax.
+See comments in `hotkeys.toml` for the full list of `func` values and mouse button mappings.

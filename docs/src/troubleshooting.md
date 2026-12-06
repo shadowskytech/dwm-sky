@@ -6,7 +6,7 @@ Run the dependency checker first — it covers most common issues:
 bash scripts/check-deps.sh
 ```
 
-Or use the [Control Center](./control-center.md) → **System Health**.
+Or use the [Control Center](./control-center.md) (`Super` + `F1`) → **System Check (Terminal)** or **Validate Configs**.
 
 ---
 
@@ -40,8 +40,8 @@ fc-cache -fv
 
 ## Terminal Won't Open (`Super`+`X`)
 
-- Install a terminal: `sudo pacman -S ghostty`
-- Or change the terminal in `config/hotkeys.toml`:
+- Install a supported terminal (e.g. `sudo pacman -S ghostty` or `alacritty`)
+- Or set `terminal` explicitly in `~/.config/dwm-sky/hotkeys.toml`:
   ```toml
   [vars]
   terminal = "alacritty"
@@ -51,16 +51,22 @@ fc-cache -fv
 
 ## Themes Not Applying
 
-- Confirm `themes.toml` is at `~/.config/dwm-sky/themes.toml`
-- Check the `[active]` section has a valid theme name
-- Manually trigger: `kill -USR1 $(pidof dwm)`
-- Run `theme-apply.sh` directly to see any errors
+- Confirm `~/.config/dwm-sky/themes.toml` exists and `[active]` has a valid theme name
+- Validate via Control Center → **Validate Configs** or manually reload: `kill -USR1 $(pidof dwm)`
+- Run `~/.local/share/dwm-sky/scripts/theme-apply.sh` directly to inspect any errors
+
+---
+
+## Backlight Scroll Not Working (Laptops)
+
+- Check `id -nG "$USER"` includes `video` (log out and back in after running the installer)
+- Confirm `/etc/udev/rules.d/90-backlight.rules` exists and `/sys/class/backlight/*/brightness` is `root video` (`0664`)
 
 ---
 
 ## Keybinds Not Working
 
-- Check `config/hotkeys.toml` for syntax errors — invalid TOML silently fails
+- Check `~/.config/dwm-sky/hotkeys.toml` for syntax errors via **Control Center → Validate Configs** — invalid TOML fails to load
 - Verify the key name is correct (use `xev` to find X11 key names)
 - If a bind still doesn't work, add it as a fallback in `config.h` and recompile
 
@@ -83,7 +89,7 @@ fc-cache -fv
 
 ## Picom / Compositor Artifacts
 
-Restart picom via the Control Center (**Quick Actions → Restart Picom**) or:
+Restart picom via the Control Center (**Toggle Compositor**) or:
 ```bash
 pkill picom; picom -b
 ```

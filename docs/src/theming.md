@@ -99,7 +99,7 @@ Then set `theme = "mytheme"` under `[active]` and save.
 
 ## Applying Themes via Control Center
 
-Open the Control Center with <kbd>Super</kbd> + <kbd>F1</kbd>, navigate to **Appearance → Select Theme**, and pick from the list. The theme switches immediately.
+Open the Control Center with `Super` + `F1` (or click the Polybar left logo), choose **Switch Theme**, and pick from the list. The theme updates dwm, Polybar, Rofi, terminal, GTK/Qt/dconf, and XSettings immediately.
 
 ---
 
@@ -111,7 +111,7 @@ Available rofi themes: `nord`, `onedark`, `catppuccin`, `dracula`, `gruvbox`, `e
 
 ## Wallpapers
 
-Place images in `~/Pictures/backgrounds/`. Use `Super` + `Shift` + `W` to randomize, or set a specific one:
+Place images in `~/Pictures/backgrounds/`. Use `Super` + `Shift` + `W` (or Control Center → **Random Wallpaper**) to randomize safely using valid image extensions, or set a specific one:
 
 ```bash
 feh --bg-fill ~/Pictures/backgrounds/mywall.jpg

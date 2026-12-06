@@ -1,5 +1,6 @@
 # Summary
 
+- [Complete Setup Handbook](../SETUP.md)
 - [Installation](./install.md)
 - [Getting Started](./getting-started.md)
 - [Keybindings](./keybinds.md)
