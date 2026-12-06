@@ -74,10 +74,11 @@ keys = [
 
   { mod="SUPER SHIFT",      key="m",       desc="Yt music",                  func="spawn",       exec=["$webapp", "https://music.youtube.com/"] },
   { mod="SUPER SHIFT",      key="y",       desc="Youtube",                  func="spawn",       exec=["$webapp", "https://youtube.com/"] },
-  # ── Screenshots ───────────────────────────────────────────────────────────────
+  # ── Screenshots & Recording ─────────────────────────────────────────────────
   { mod="SUPER",            key="p",       desc="Screenshot (fullscreen)", func="spawn",       cmd="dwm-screenshot full" },
   { mod="SUPER SHIFT",      key="p",       desc="Screenshot area → file",  func="spawn",       cmd="dwm-screenshot gui" },
   { mod="SUPER CTRL",       key="p",       desc="Screenshot area → clip",  func="spawn",       cmd="dwm-screenshot clip" },
+  { mod="SUPER SHIFT",      key="r",       desc="Screen record (toggle)",  func="spawn",       cmd="dwm-record toggle" },
 
   # ── Clipboard ─────────────────────────────────────────────────────────────────
   { mod="SUPER",            key="v",       desc="Clipboard history",       func="spawn",       cmd="dwm-clipboard toggle" },

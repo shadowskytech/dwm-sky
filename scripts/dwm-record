@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+# dwm-record — Hardware-accelerated screen recorder toggle for dwm-sky.
+# Primary backend: gpu-screen-recorder (VAAPI/QuickSync/NVENC QP + VFR).
+# Fallback backend: ffmpeg (x11grab).
+set -euo pipefail
+
+STATE_FILE="${XDG_RUNTIME_DIR:-/tmp}/dwm-record.state"
+LOG_FILE="${XDG_RUNTIME_DIR:-/tmp}/dwm-record.log"
+
+VID_DIR=""
+if command -v xdg-user-dir >/dev/null 2>&1; then
+    VID_DIR="$(xdg-user-dir VIDEOS 2>/dev/null || true)"
+fi
+OUT_DIR="${VID_DIR:-$HOME/Videos}/Recordings"
+
+notify() {
+    command -v notify-send >/dev/null 2>&1 && notify-send -a "dwm-record" "$@" 2>/dev/null || true
+}
+
+active_pid() {
+    [ -f "$STATE_FILE" ] || return 1
+    local pid comm
+    pid=$(head -n1 "$STATE_FILE" 2>/dev/null || true)
+    [[ "$pid" =~ ^[0-9]+$ ]] || { rm -f "$STATE_FILE"; return 1; }
+    kill -0 "$pid" 2>/dev/null || { rm -f "$STATE_FILE"; return 1; }
+    comm=$(ps -p "$pid" -o comm= 2>/dev/null || true)
+    if [[ "$comm" == gpu-screen-reco* || "$comm" == ffmpeg* ]]; then
+        printf '%s\n' "$pid"
+        return 0
+    fi
+    rm -f "$STATE_FILE"
+    return 1
+}
+
+detect_monitor() {
+    command -v xrandr >/dev/null 2>&1 || return 0
+    local out mon
+    out=$(xrandr --query 2>/dev/null || true)
+    mon=$(printf '%s\n' "$out" | awk '/ connected primary/{print $1; exit}')
+    [ -n "$mon" ] || mon=$(printf '%s\n' "$out" | awk '/ connected/{print $1; exit}')
+    printf '%s\n' "$mon"
+}
+
+detect_geometry() {
+    command -v xrandr >/dev/null 2>&1 || { echo "1920x1080 0 0"; return 0; }
+    local geom
+    geom=$(xrandr --query 2>/dev/null | awk '
+        / connected primary/{for(i=1;i<=NF;i++) if($i~/^[0-9]+x[0-9]+\+[0-9]+\+[0-9]+$/){print $i; exit}}
+    ')
+    [ -n "$geom" ] || geom=$(xrandr --query 2>/dev/null | awk '
+        / connected/{for(i=1;i<=NF;i++) if($i~/^[0-9]+x[0-9]+\+[0-9]+\+[0-9]+$/){print $i; exit}}
+    ')
+    if [[ "$geom" =~ ^([0-9]+x[0-9]+)\+([0-9]+)\+([0-9]+)$ ]]; then
+        echo "${BASH_REMATCH[1]} ${BASH_REMATCH[2]} ${BASH_REMATCH[3]}"
+    else
+        echo "1920x1080 0 0"
+    fi
+}
+
+stop_recording() {
+    local pid out_file i
+    pid=$(active_pid) || { notify "No recording in progress"; return 0; }
+    out_file=$(sed -n '2p' "$STATE_FILE" 2>/dev/null || true)
+
+    # SIGTERM stops both gpu-screen-recorder and ffmpeg cleanly, flushing MP4 trailer
+    kill -TERM "$pid" 2>/dev/null || true
+    for i in $(seq 1 50); do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.1
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+        kill -KILL "$pid" 2>/dev/null || true
+    fi
+    rm -f "$STATE_FILE"
+
+    if [ -n "$out_file" ] && [ -s "$out_file" ]; then
+        notify "Recording saved" "${out_file##*/}\n$out_file"
+    else
+        notify "Recording stopped"
+    fi
+}
+
+start_recording() {
+    local audio_mode="${1:-desktop}"
+    if active_pid >/dev/null 2>&1; then
+        notify "Recording already active"
+        return 0
+    fi
+
+    mkdir -p "$OUT_DIR"
+    local out_file="$OUT_DIR/recording-$(date +%Y-%m-%d_%H-%M-%S).mp4"
+    local pid=""
+
+    if command -v gpu-screen-recorder >/dev/null 2>&1; then
+        local mon
+        mon=$(detect_monitor)
+        local args=(
+            -w "${mon:-screen}"
+            -f 60
+            -fm vfr
+            -k h264
+            -bm qp
+            -q very_high
+            -fallback-cpu-encoding yes
+            -o "$out_file"
+        )
+        case "$audio_mode" in
+            desktop) args+=(-ac aac -a default_output) ;;
+            mic)     args+=(-ac aac -a default_input) ;;
+            muted)   ;;
+        esac
+        gpu-screen-recorder "${args[@]}" </dev/null >"$LOG_FILE" 2>&1 &
+        pid=$!
+    elif command -v ffmpeg >/dev/null 2>&1; then
+        local size x y
+        read -r size x y < <(detect_geometry)
+        local args=(
+            -y
+            -f x11grab -framerate 60 -video_size "$size" -i "${DISPLAY:-:0}.0+${x},${y}"
+        )
+        if [ "$audio_mode" = "desktop" ] && command -v pactl >/dev/null 2>&1; then
+            local sink
+            sink=$(pactl get-default-sink 2>/dev/null || true)
+            [ -n "$sink" ] && args+=(-f pulse -i "${sink}.monitor" -c:a aac)
+        elif [ "$audio_mode" = "mic" ] && command -v pactl >/dev/null 2>&1; then
+            args+=(-f pulse -i default -c:a aac)
+        fi
+        args+=(-c:v libx264 -preset ultrafast -crf 20 -pix_fmt yuv420p "$out_file")
+        ffmpeg "${args[@]}" </dev/null >"$LOG_FILE" 2>&1 &
+        pid=$!
+    else
+        notify "No recorder found" "Install gpu-screen-recorder or ffmpeg" --urgency=critical
+        return 1
+    fi
+
+    printf '%s\n%s\n' "$pid" "$out_file" > "$STATE_FILE"
+    sleep 0.4
+    if ! kill -0 "$pid" 2>/dev/null; then
+        rm -f "$STATE_FILE"
+        local err
+        err=$(tail -n 3 "$LOG_FILE" 2>/dev/null || true)
+        notify "Recording failed to start" "${err:-Check $LOG_FILE}" --urgency=critical
+        return 1
+    fi
+
+    notify "Recording started" "${out_file##*/} ($audio_mode audio)"
+}
+
+show_menu() {
+    command -v rofi >/dev/null 2>&1 || { notify "rofi is not installed" --urgency=critical; return 1; }
+    local theme=""
+    for dir in "$HOME/.config/rofi/themes" "$HOME/.local/share/dwm-sky/config/rofi/themes"; do
+        [ -f "$dir/controlcenter.rasi" ] && { theme="$dir/controlcenter.rasi"; break; }
+    done
+    local args=(-dmenu -i -p "  Screen Record" -hover-select -me-select-entry "" -me-accept-entry "MousePrimary" -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary")
+    [ -n "$theme" ] && args+=(-theme "$theme")
+
+    if active_pid >/dev/null 2>&1; then
+        local chosen
+        chosen=$(printf '%s\n' "󰓛  Stop Recording" | rofi "${args[@]}" -mesg "Recording is currently active") || return 0
+        [[ "$chosen" == *"Stop"* ]] && stop_recording
+    else
+        local chosen
+        chosen=$(printf '%s\n' \
+            "󰕧  Screen + Desktop Audio" \
+            "󰍬  Screen + Microphone" \
+            "󰖁  Screen Only (Muted)" | rofi "${args[@]}" -mesg "Saves to $OUT_DIR") || return 0
+        case "$chosen" in
+            *"Desktop Audio"*) start_recording desktop ;;
+            *"Microphone"*)    start_recording mic ;;
+            *"Muted"*)         start_recording muted ;;
+        esac
+    fi
+}
+
+case "${1:-toggle}" in
+    toggle)
+        if active_pid >/dev/null 2>&1; then
+            stop_recording
+        else
+            start_recording desktop
+        fi
+        ;;
+    desktop|mic|muted)
+        start_recording "$1"
+        ;;
+    stop)
+        stop_recording
+        ;;
+    menu)
+        show_menu
+        ;;
+    status)
+        if active_pid >/dev/null 2>&1; then
+            echo "recording"
+        else
+            echo "idle"
+        fi
+        ;;
+    *)
+        echo "Usage: dwm-record [toggle|desktop|mic|muted|stop|menu|status]" >&2
+        exit 1
+        ;;
+esac
