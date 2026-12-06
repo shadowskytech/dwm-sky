@@ -38,5 +38,13 @@ jobs:
     - name: Unit tests
       run: make test
 
+    - name: Shell script syntax check
+      run: |
+        bash -n install.sh install-debian.sh
+        while IFS= read -r -d '' f; do
+          head -n1 "$f" | grep -Eq '^#!.*(/bash|/sh|env[[:space:]]+(bash|sh))([[:space:]]|$)' || continue
+          bash -n "$f"
+        done < <(find scripts config -type f -print0)
+
     - name: Integration smoke tests
       run: DWM_HANG_SECS=2 bash debug/test-install.sh
