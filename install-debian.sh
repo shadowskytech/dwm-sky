@@ -85,6 +85,7 @@ apt_install \
     python3 \
     thunar \
     tumbler \
+    thunar-archive-plugin \
     gvfs \
     pipewire \
     pavucontrol \
@@ -98,6 +99,10 @@ apt_install \
 
 # PipeWire session & PulseAudio shim (Debian 12+/Ubuntu)
 apt_try_install wireplumber pipewire-pulse
+
+# Archive manager backend for Thunar (engrampa GTK3 preferred; file-roller fallback) + RAR/7z CLI
+apt_try_install engrampa || apt_try_install file-roller
+apt_try_install p7zip-full unrar
 
 # Polkit agent (mate-polkit with fallbacks)
 apt_try_install mate-polkit || apt_try_install policykit-1-gnome || apt_try_install lxpolkit

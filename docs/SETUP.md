@@ -38,7 +38,7 @@ cd dwm-sky
 
 What `./install.sh` does:
 1. Installs build tools (`base-devel`, X11/Xft/Xinerama/Imlib2/XCB dev libs), Xorg (or keeps existing Xlibre), and `xinit`/`xrandr`/`xsetroot`/`xset`.
-2. Installs desktop runtime tools (`rofi`, `picom`, `dunst`, `feh`, `maim`, `slop`, `xclip`, `xdotool`, `dex`, `mate-polkit`, `brightnessctl`, `slock`, `xss-lock`, `copyq`, `playerctl`, `xsettingsd`, `xdg-utils`, `pipewire`, `pipewire-pulse`, `wireplumber`, `pavucontrol`, `networkmanager`, `ffmpeg`, `gpu-screen-recorder`, `python`, `thunar`, `nwg-look`, etc.).
+2. Installs desktop runtime tools (`rofi`, `picom`, `dunst`, `feh`, `maim`, `slop`, `xclip`, `xdotool`, `dex`, `mate-polkit`, `brightnessctl`, `slock`, `xss-lock`, `copyq`, `playerctl`, `xsettingsd`, `xdg-utils`, `pipewire`, `pipewire-pulse`, `wireplumber`, `pavucontrol`, `networkmanager`, `ffmpeg`, `gpu-screen-recorder`, `python`, `thunar`, `thunar-archive-plugin`, `engrampa`, `unrar`, `7zip`, `nwg-look`, etc.).
 3. Enables `NetworkManager` (skipped if `systemd-networkd` is active).
 4. Installs MesloLGS Nerd Font, Noto Color Emoji, bundled `DwmSkyLogo`/icon fonts, GTK/Qt theme engines (`qt5ct`, `qt6ct`, `kvantum`, `adwaita-icon-theme`, etc.), and Nord wallpapers in `~/Pictures/backgrounds/`.
 5. Configures LightDM (`slick-greeter`) if no display manager is present.
@@ -68,7 +68,7 @@ sudo pacman -S --needed base-devel libx11 libxft libxinerama imlib2 libxcb xcb-u
 sudo pacman -S --needed rofi picom dunst feh maim slop xclip xdotool dex mate-polkit \
   pipewire pipewire-pulse wireplumber pavucontrol alsa-utils brightnessctl slock xss-lock \
   copyq playerctl xsettingsd xdg-utils xdg-user-dirs xdg-desktop-portal-gtk networkmanager \
-  libnotify gnome-keyring thunar gvfs tumbler thunar-archive-plugin nwg-look polybar \
+  libnotify gnome-keyring thunar gvfs tumbler thunar-archive-plugin engrampa unrar 7zip nwg-look polybar \
   ffmpeg gpu-screen-recorder python git rsync unzip xorg-xprop
 
 # Terminal (pick at least one)

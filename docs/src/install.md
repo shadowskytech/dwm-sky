@@ -41,7 +41,7 @@ sudo pacman -S --needed xorg-server xorg-xinit xorg-xrandr xorg-xsetroot xorg-xs
 sudo pacman -S --needed rofi picom dunst feh maim slop xclip xdotool dex mate-polkit \
   pipewire pipewire-pulse wireplumber pavucontrol alsa-utils brightnessctl slock xss-lock \
   copyq playerctl xsettingsd xdg-utils networkmanager libnotify gnome-keyring thunar \
-  ffmpeg gpu-screen-recorder python noto-fonts-emoji ttf-meslo-nerd
+  thunar-archive-plugin engrampa unrar 7zip ffmpeg gpu-screen-recorder python noto-fonts-emoji ttf-meslo-nerd
 ```
 
 **Terminal** (pick one — `dwm-terminal` auto-detects `ghostty`, `kitty`, `alacritty`, `st`, or `xterm`):
