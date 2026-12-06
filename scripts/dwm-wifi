@@ -51,7 +51,7 @@ prompt_password() {
     if [ -f "${THEME_FILE:-}" ]; then
         args+=(
             -theme "$THEME_FILE"
-            -theme-str 'inputbar { children: [ prompt, entry ]; spacing: 10px; } entry { text-color: @nord5; placeholder: "Type password..."; placeholder-color: @nord3; } listview { enabled: false; }'
+            -theme-str 'inputbar { children: [ prompt, entry ]; spacing: 10px; } entry { text-color: @fg; placeholder: "Type password..."; placeholder-color: @muted; } listview { enabled: false; }'
         )
     else
         args+=(-theme-str 'listview { enabled: false; }')

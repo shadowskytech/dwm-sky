@@ -1,33 +1,9 @@
 /**
  * dwm-sky Control Center — Rofi Theme
- * Nord palette using shared launcher-base layout
+ * Uses the active sidetab theme (synced by theme-apply.sh; Nord default).
  **/
 
-* {
-    nord0:  #2e3440;
-    nord1:  #3b4252;
-    nord2:  #434c5e;
-    nord3:  #4c566a;
-    nord4:  #d8dee9;
-    nord5:  #e5e9f0;
-    nord6:  #eceff4;
-    nord7:  #8fbcbb;
-    nord8:  #88c0d0;
-    nord9:  #81a1c1;
-    nord10: #5e81ac;
-    nord11: #bf616a;
-    nord14: #a3be8c;
-
-    bg:          @nord0;
-    bg-alt:      @nord1;
-    bg-selected: @nord2;
-    border-col:  @nord10;
-    fg:          @nord4;
-    accent:      @nord8;
-    muted:       @nord3;
-}
-
-@import "launcher-base"
+@import "sidetab-nord"
 
 inputbar {
     children: [ prompt ];
