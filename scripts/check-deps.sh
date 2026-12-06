@@ -21,6 +21,14 @@ check_cmd() {
     fi
 }
 
+check_opt() {
+    if command -v "$1" &>/dev/null; then
+        printf "  ${GREEN}✓${NC} %s\n" "$1"
+    else
+        printf "  ${YELLOW}○${NC} %s ${YELLOW}(optional, not installed)${NC}\n" "$1"
+    fi
+}
+
 check_pkg() {
     if pacman -Qi "$1" &>/dev/null; then
         printf "  ${GREEN}✓${NC} %s\n" "$1"
@@ -78,11 +86,15 @@ check_cmd "feh"
 check_cmd "maim"
 check_cmd "slop"
 check_cmd "xclip"
+check_cmd "xdotool"
 check_cmd "dex"
-check_cmd "amixer"
+check_cmd "wpctl"
 check_cmd "slock"
 check_cmd "xss-lock"
 check_cmd "brightnessctl"
+check_cmd "copyq"
+check_cmd "xsettingsd"
+check_cmd "python3"
 echo ""
 
 # ── Terminal emulators ──────────────────────────────────
@@ -104,6 +116,10 @@ echo ""
 echo "Optional (recommended):"
 check_cmd "polybar"
 check_cmd "xdg-open"
+check_opt "playerctl"
+check_opt "nmcli"
+check_opt "gpu-screen-recorder"
+check_opt "ffmpeg"
 echo ""
 
 # ── Fonts ───────────────────────────────────────────────
@@ -123,6 +139,18 @@ if [ -f "$HOME/.xinitrc" ]; then
     printf "  ${GREEN}✓${NC} ~/.xinitrc exists\n"
 else
     printf "  ${YELLOW}○${NC} ~/.xinitrc not found (needed for startx)\n"
+fi
+if compgen -G '/sys/class/backlight/*' >/dev/null; then
+    if id -nG "$USER" 2>/dev/null | grep -qw video; then
+        printf "  ${GREEN}✓${NC} user '%s' in video group (backlight scroll)\n" "$USER"
+    else
+        printf "  ${YELLOW}○${NC} user '%s' not in video group (Polybar backlight scroll)\n" "$USER"
+    fi
+    if [ -f /etc/udev/rules.d/90-backlight.rules ]; then
+        printf "  ${GREEN}✓${NC} /etc/udev/rules.d/90-backlight.rules installed\n"
+    else
+        printf "  ${YELLOW}○${NC} /etc/udev/rules.d/90-backlight.rules missing\n"
+    fi
 fi
 echo ""
 

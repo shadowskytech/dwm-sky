@@ -36,9 +36,14 @@ ok "Build dependencies installed."
 # ── Runtime dependencies ─────────────────────────────────
 info "Installing runtime dependencies..."
 install_packages rofi picom dunst feh maim slop dex mate-polkit alsa-utils git unzip xclip \
-    xorg-xprop thunar gvfs tumbler thunar-archive-plugin nwg-look xdg-user-dirs \
-    xdg-desktop-portal-gtk pipewire pavucontrol gnome-keyring networkmanager \
-    libnotify rsync xss-lock brightnessctl slock
+    xorg-xprop xdotool thunar gvfs tumbler thunar-archive-plugin nwg-look xdg-user-dirs xdg-utils \
+    xdg-desktop-portal-gtk pipewire pipewire-pulse wireplumber pavucontrol gnome-keyring networkmanager \
+    libnotify rsync xss-lock brightnessctl slock copyq playerctl xsettingsd ffmpeg python
+install_packages gpu-screen-recorder \
+    || warn "gpu-screen-recorder skipped — dwm-record will fall back to ffmpeg."
+if command -v systemctl &>/dev/null && ! systemctl is-active --quiet systemd-networkd 2>/dev/null; then
+    sudo systemctl enable NetworkManager >/dev/null 2>&1 || true
+fi
 ok "Runtime dependencies installed."
 
 # ── Qt / GTK theming ─────────────────────────────────────
@@ -112,6 +117,19 @@ if command -v lightdm &>/dev/null; then
     info "Deploying LightDM GTK greeter config..."
     sudo make -C "$REPO_DIR/lightdm" install
     ok "LightDM config deployed."
+fi
+
+# ── Backlight permissions (Polybar scroll wheel on laptops) ──
+info "Configuring backlight udev rule and video group..."
+if [ -d /etc/udev/rules.d ]; then
+    printf '%s\n' 'ACTION=="add|change", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys/class/backlight/%k/brightness", RUN+="/bin/chmod g+w /sys/class/backlight/%k/brightness"' \
+        | sudo tee /etc/udev/rules.d/90-backlight.rules >/dev/null
+    sudo udevadm control --reload-rules >/dev/null 2>&1 || true
+    sudo udevadm trigger -c add -s backlight >/dev/null 2>&1 || true
+fi
+if getent group video >/dev/null 2>&1; then
+    sudo usermod -aG video "$USER" >/dev/null 2>&1 || true
+    ok "Added $USER to video group (re-login to activate if newly added)."
 fi
 
 # ── Build & Install ──────────────────────────────────────

@@ -76,6 +76,13 @@ apt_install \
     xss-lock \
     brightnessctl \
     xclip \
+    xdotool \
+    copyq \
+    playerctl \
+    xsettingsd \
+    xdg-utils \
+    ffmpeg \
+    python3 \
     thunar \
     tumbler \
     gvfs \
@@ -88,6 +95,9 @@ apt_install \
     git \
     rsync \
     unzip
+
+# PipeWire session & PulseAudio shim (Debian 12+/Ubuntu)
+apt_try_install wireplumber pipewire-pulse
 
 # Polkit agent (mate-polkit with fallbacks)
 apt_try_install mate-polkit || apt_try_install policykit-1-gnome || apt_try_install lxpolkit
@@ -163,6 +173,19 @@ fi
 
 # ── Update XDG user directories ──────────────────────────
 command -v xdg-user-dirs-update &>/dev/null && xdg-user-dirs-update || true
+
+# ── Backlight permissions (Polybar scroll wheel on laptops) ──
+info "Configuring backlight udev rule and video group..."
+if [ -d /etc/udev/rules.d ]; then
+    printf '%s\n' 'ACTION=="add|change", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys/class/backlight/%k/brightness", RUN+="/bin/chmod g+w /sys/class/backlight/%k/brightness"' \
+        | sudo tee /etc/udev/rules.d/90-backlight.rules >/dev/null
+    sudo udevadm control --reload-rules >/dev/null 2>&1 || true
+    sudo udevadm trigger -c add -s backlight >/dev/null 2>&1 || true
+fi
+if getent group video >/dev/null 2>&1; then
+    sudo usermod -aG video "$USER" >/dev/null 2>&1 || true
+    ok "Added $USER to video group (re-login to activate if newly added)."
+fi
 
 # ── Compile & Install dwm-sky ────────────────────────────
 info "Building and installing dwm-sky..."
