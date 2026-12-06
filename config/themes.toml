@@ -210,6 +210,7 @@ term_color15    = "#A6ADC8"
 ghostty_theme   = "Catppuccin Mocha"
 rofi_theme      = "sidetab-catppuccin"
 dark_mode       = true
+gtk_theme       = "Catppuccin-BL-LB-Dark-Macchiato"
 
 polybar_bg      = "#1E1E2E"
 polybar_fg      = "#CDD6F4"
@@ -251,6 +252,7 @@ term_color15    = "#C0CAF5"
 ghostty_theme   = "TokyoNight"
 rofi_theme      = "sidetab-tokyonight"
 dark_mode       = true
+gtk_theme       = "Tokyonight-Dark"
 
 polybar_bg      = "#1A1B26"
 polybar_fg      = "#C0CAF5"
@@ -665,6 +667,7 @@ term_color15    = "#3760BF"
 ghostty_theme   = "TokyoNight Day"
 rofi_theme      = "sidetab-tokyonight"
 dark_mode       = false
+gtk_theme       = "Tokyonight-Light"
 
 polybar_bg      = "#E1E2E7"
 polybar_fg      = "#3760BF"
