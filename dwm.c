@@ -2307,6 +2307,7 @@ runautostart(void)
 	if (sprintf(path, "%s/%s", pathpfx, autostartsh) <= 0) {
 		free(path);
 		free(pathpfx);
+		return;
 	}
 
 	if (access(path, X_OK) == 0) {
@@ -3717,13 +3718,10 @@ toggleview(const Arg *arg)
 	if (newtagset) {
 		selmon->tagset[selmon->seltags] = newtagset;
 
-		if (newtagset == montags)
-		{
+		if (newtagset == montags) {
 			selmon->pertag->curtag = 0;
-		}
-		/* test if the user did not select the same tag */
-		if (!(newtagset & 1 << (selmon->pertag->curtag - 1))) {
-			for (i = 0; !(newtagset & 1 << i); i++) ;
+		} else if (selmon->pertag->curtag == 0 || !(newtagset & 1U << (selmon->pertag->curtag - 1))) {
+			for (i = 0; !(newtagset & 1U << i); i++) ;
 			selmon->pertag->curtag = i + 1;
 		}
 
