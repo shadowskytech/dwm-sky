@@ -38,7 +38,7 @@ cd dwm-sky
 
 What `./install.sh` does:
 1. Installs build tools (`base-devel`, X11/Xft/Xinerama/Imlib2/XCB dev libs), Xorg (or keeps existing Xlibre), and `xinit`/`xrandr`/`xsetroot`/`xset`.
-2. Installs desktop runtime tools (`rofi`, `picom`, `dunst`, `feh`, `maim`, `slop`, `xclip`, `xdotool`, `dex`, `mate-polkit`, `brightnessctl`, `slock`, `xss-lock`, `copyq`, `playerctl`, `xsettingsd`, `xdg-utils`, `pipewire`, `pipewire-pulse`, `wireplumber`, `wiremix`, `networkmanager`, `ffmpeg`, `gpu-screen-recorder`, `python`, `thunar`, `thunar-archive-plugin`, `engrampa`, `unrar`, `7zip`, `nwg-look`, etc.).
+2. Installs desktop runtime tools (`rofi`, `picom`, `dunst`, `feh`, `maim`, `slop`, `xclip`, `xdotool`, `dex`, `mate-polkit`, `brightnessctl`, `i3lock`, `xss-lock`, `copyq`, `playerctl`, `xsettingsd`, `xdg-utils`, `pipewire`, `pipewire-pulse`, `wireplumber`, `wiremix`, `networkmanager`, `ffmpeg`, `gpu-screen-recorder`, `python`, `thunar`, `thunar-archive-plugin`, `engrampa`, `unrar`, `7zip`, `nwg-look`, etc.).
 3. Enables `NetworkManager` (skipped if `systemd-networkd` is active).
 4. Installs MesloLGS Nerd Font, Noto Color Emoji, bundled `DwmSkyLogo`/icon fonts, GTK/Qt theme engines (`qt5ct`, `qt6ct`, `kvantum`, `adwaita-icon-theme`, etc.), and Nord wallpapers in `~/Pictures/backgrounds/`.
 5. Configures LightDM (`slick-greeter`) if no display manager is present.
@@ -53,7 +53,7 @@ cd dwm-sky
 ./install-debian.sh
 ```
 
-Installs equivalent `apt` packages, `wireplumber`/`pipewire-pulse` (best-effort on older releases), `i3lock` (`dwm-lock` uses `slock` first, falls back to `i3lock`), the backlight `udev` rule + `video` group, builds `dwm`, and runs `sudo make install`.
+Installs equivalent `apt` packages, `wireplumber`/`pipewire-pulse` (best-effort on older releases), `i3lock` (`dwm-lock` uses `i3lock` styled from `themes.toml`, falling back to `slock`), the backlight `udev` rule + `video` group, builds `dwm`, and runs `sudo make install`.
 
 ### Manual Arch Package Reference
 
@@ -66,7 +66,7 @@ sudo pacman -S --needed base-devel libx11 libxft libxinerama imlib2 libxcb xcb-u
 
 # Desktop runtime
 sudo pacman -S --needed rofi picom dunst feh maim slop xclip xdotool dex mate-polkit \
-  pipewire pipewire-pulse wireplumber wiremix alsa-utils brightnessctl slock xss-lock \
+  pipewire pipewire-pulse wireplumber wiremix alsa-utils brightnessctl i3lock xss-lock \
   copyq playerctl xsettingsd xdg-utils xdg-user-dirs xdg-desktop-portal-gtk networkmanager \
   libnotify gnome-keyring thunar gvfs tumbler thunar-archive-plugin engrampa unrar 7zip nwg-look polybar \
   ffmpeg gpu-screen-recorder python git rsync unzip xorg-xprop
@@ -135,6 +135,7 @@ When `dwm` starts, its built-in autostart executes `~/.local/share/dwm-sky/scrip
 | `Super + /` | Keybind viewer (`dwm-keybinds`) |
 | `Super + V` | Clipboard history (`dwm-clipboard toggle`) |
 | `Super + Shift + W` | Randomize wallpaper from `~/Pictures/backgrounds/` |
+| `Super + Ctrl + W` | Change LightDM login wallpaper (`dwm-lightdm-wall`) |
 | `Super + F5` | Toggle compositor (`picom`) |
 
 ### Capture (Screenshots & Recording)

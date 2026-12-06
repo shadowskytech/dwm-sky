@@ -89,7 +89,14 @@ check_cmd "xclip"
 check_cmd "xdotool"
 check_cmd "dex"
 check_cmd "wpctl"
-check_cmd "slock"
+if command -v i3lock &>/dev/null; then
+    printf "  ${GREEN}✓${NC} i3lock\n"
+elif command -v slock &>/dev/null; then
+    printf "  ${GREEN}✓${NC} slock ${YELLOW}(fallback; install i3lock for theme colors)${NC}\n"
+else
+    printf "  ${RED}✗${NC} i3lock / slock ${YELLOW}(missing)${NC}\n"
+    MISSING=$((MISSING + 1))
+fi
 check_cmd "xss-lock"
 check_cmd "brightnessctl"
 check_cmd "copyq"

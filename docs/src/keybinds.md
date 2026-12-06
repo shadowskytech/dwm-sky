@@ -20,6 +20,7 @@ Bindings are defined in `~/.config/dwm-sky/hotkeys.toml` and reload instantly on
 | `Super` + `/` | Keybind viewer (`dwm-keybinds`) |
 | `Super` + `F1` | Control Center (`dwm-controlcenter`) |
 | `Super` + `Shift` + `W` | Randomize wallpaper |
+| `Super` + `Ctrl` + `W` | Change LightDM wallpaper (`dwm-lightdm-wall`) |
 | `Super` + `F5` | Toggle compositor (`picom`) |
 
 ## Screenshots & Screen Recording

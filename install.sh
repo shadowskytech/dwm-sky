@@ -38,7 +38,7 @@ info "Installing runtime dependencies..."
 install_packages rofi picom dunst feh maim slop dex mate-polkit alsa-utils git unzip xclip \
     xorg-xprop xdotool thunar gvfs tumbler thunar-archive-plugin engrampa unrar 7zip nwg-look xdg-user-dirs xdg-utils \
     xdg-desktop-portal-gtk pipewire pipewire-pulse wireplumber wiremix gnome-keyring networkmanager \
-    libnotify rsync xss-lock brightnessctl slock copyq playerctl xsettingsd ffmpeg python
+    libnotify rsync xss-lock brightnessctl i3lock copyq playerctl xsettingsd ffmpeg python
 install_packages gpu-screen-recorder \
     || warn "gpu-screen-recorder skipped — dwm-record will fall back to ffmpeg."
 if command -v systemctl &>/dev/null && ! systemctl is-active --quiet systemd-networkd 2>/dev/null; then

@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# dwm-lightdm-wall — Set the LightDM login wallpaper cleanly (CLI, --random, or Rofi picker).
+#
+# Usage:
+#   dwm-lightdm-wall                Open Rofi picker for ~/Pictures/backgrounds
+#   dwm-lightdm-wall --random       Pick a random jpg/jpeg/png wallpaper
+#   dwm-lightdm-wall <image_path>   Set a specific jpg/jpeg/png image
+set -euo pipefail
+
+WALL_DIR="${DWM_WALL_DIR:-$HOME/Pictures/backgrounds}"
+SCRIPT_DIR="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
+
+notify() {
+    command -v notify-send >/dev/null 2>&1 && notify-send -a "LightDM Wallpaper" "$@" 2>/dev/null || true
+}
+
+die() {
+    printf 'dwm-lightdm-wall: %s\n' "$1" >&2
+    notify "LightDM Wallpaper" "$1" --urgency=critical
+    exit 1
+}
+
+list_wallpapers() {
+    [ -d "$WALL_DIR" ] || return 0
+    find "$WALL_DIR" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) 2>/dev/null | sort
+}
+
+pick_via_rofi() {
+    command -v rofi >/dev/null 2>&1 || die "Provide an image path or install rofi for the picker."
+    [ -d "$WALL_DIR" ] || die "Wallpaper folder not found: $WALL_DIR"
+
+    local theme=""
+    for dir in "${XDG_CONFIG_HOME:-$HOME/.config}/rofi/themes" "${XDG_DATA_HOME:-$HOME/.local/share}/dwm-sky/config/rofi/themes" "$SCRIPT_DIR/../config/rofi/themes"; do
+        if [ -f "$dir/controlcenter.rasi" ]; then
+            theme="$dir/controlcenter.rasi"
+            break
+        fi
+    done
+
+    local files=() entries=("󰒝  Random Wallpaper") f
+    while IFS= read -r f; do
+        files+=("$f")
+        entries+=("󰸉  ${f#"$WALL_DIR"/}")
+    done < <(list_wallpapers)
+
+    [ "${#files[@]}" -gt 0 ] || die "No .jpg/.jpeg/.png wallpapers found in $WALL_DIR"
+
+    local args=(
+        -dmenu -i -p "  LightDM Wall"
+        -hover-select -me-select-entry "" -me-accept-entry "MousePrimary"
+        -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary"
+        -mesg "Updates /etc/lightdm wallpaper (JPG/PNG)"
+    )
+    [ -n "$theme" ] && args+=(-theme "$theme" -theme-str 'listview { lines: 12; }')
+
+    local chosen
+    chosen=$(printf '%s\n' "${entries[@]}" | rofi "${args[@]}") || return 1
+
+    if [[ "$chosen" == *"Random Wallpaper"* ]]; then
+        printf '%s\n' "${files[RANDOM % ${#files[@]}]}"
+        return 0
+    fi
+
+    local rel="${chosen#󰸉  }"
+    printf '%s\n' "$WALL_DIR/$rel"
+}
+
+run_privileged() {
+    if [ "${EUID:-$(id -u)}" -eq 0 ]; then
+        "$@"
+    elif [ -t 0 ] && command -v sudo >/dev/null 2>&1; then
+        sudo "$@"
+    elif command -v pkexec >/dev/null 2>&1; then
+        pkexec "$@"
+    elif command -v sudo >/dev/null 2>&1; then
+        sudo "$@"
+    else
+        die "Need sudo or pkexec to update /etc/lightdm and /usr/share/pixmaps."
+    fi
+}
+
+src=""
+case "${1:-}" in
+    -h|--help)
+        printf 'Usage: %s [IMAGE_PATH | --random]\n' "${0##*/}"
+        exit 0
+        ;;
+    --random)
+        mapfile -t imgs < <(list_wallpapers)
+        [ "${#imgs[@]}" -gt 0 ] || die "No .jpg/.jpeg/.png wallpapers found in $WALL_DIR"
+        src="${imgs[RANDOM % ${#imgs[@]}]}"
+        ;;
+    "")
+        src=$(pick_via_rofi) || exit 0
+        ;;
+    *)
+        src="$1"
+        ;;
+esac
+
+[ -n "$src" ] && [ -f "$src" ] || die "File not found: ${src:-none}"
+src=$(realpath "$src")
+
+ext="${src##*.}"
+ext="${ext,,}"
+case "$ext" in
+    jpg|jpeg|png) ;;
+    *) die "Unsupported format '.$ext' (LightDM greeter needs .jpg, .jpeg, or .png)." ;;
+esac
+
+dst="/usr/share/pixmaps/dwm-sky.$ext"
+
+run_privileged sh -c '
+    set -eu
+    src="$1"
+    dst="$2"
+    install -Dm644 "$src" "$dst"
+    for f in /usr/share/pixmaps/dwm-sky.jpg /usr/share/pixmaps/dwm-sky.jpeg /usr/share/pixmaps/dwm-sky.png; do
+        [ "$f" = "$dst" ] || rm -f "$f"
+    done
+    for cfg in /etc/lightdm/slick-greeter.conf /etc/lightdm/lightdm-gtk-greeter.conf; do
+        [ -f "$cfg" ] || continue
+        tmp=$(mktemp "${cfg}.XXXXXX")
+        awk -v bg="$dst" "
+            BEGIN { updated = 0 }
+            /^[[:space:]]*background[[:space:]]*=/ { print \"background=\" bg; updated = 1; next }
+            { print }
+            END { if (!updated) print \"background=\" bg }
+        " "$cfg" > "$tmp"
+        chmod 644 "$tmp"
+        mv "$tmp" "$cfg"
+    done
+' _ "$src" "$dst" || die "Failed to update LightDM wallpaper (authentication cancelled or permission error)."
+
+notify "LightDM Wallpaper Updated" "${src##*/}"
+printf 'LightDM wallpaper set to %s -> %s\n' "$src" "$dst"

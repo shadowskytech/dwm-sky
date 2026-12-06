@@ -141,7 +141,7 @@ worker() {
 
                     # cleanup_worker runs via the EXIT trap before exec
                     # replaces this process, so PID_FILE is removed cleanly.
-                    exec slock
+                    exec dwm-lock
                 fi
 
                 sleep 1
@@ -168,7 +168,7 @@ worker() {
 # ---------------------------------------------------------------------------
 
 start_timer() {
-    require_command slock
+    require_command dwm-lock
 
     if is_worker_running; then
         echo "pomodoro: timer already running"

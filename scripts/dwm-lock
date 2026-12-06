@@ -1,19 +1,149 @@
 #!/usr/bin/env bash
-# dwm-lock — Screen lock wrapper for xss-lock (supports slock and i3lock)
+# dwm-lock — Screen lock wrapper for xss-lock
+# Uses i3lock-color (themed clock/ring + LightDM wallpaper) when installed,
+# falling back cleanly to stock i3lock or slock.
 # Handles both:
 #   1. Sleep/suspend (XSS_SLEEP_LOCK_FD is set by xss-lock -l)
 #   2. Idle timeout or `loginctl lock-session` (XSS_SLEEP_LOCK_FD is unset)
 
 set -u
 
+resolve_theme_colors() {
+    local themes_file="${XDG_CONFIG_HOME:-$HOME/.config}/dwm-sky/themes.toml"
+    if [[ ! -f "$themes_file" ]]; then
+        themes_file="${XDG_DATA_HOME:-$HOME/.local/share}/dwm-sky/config/themes.toml"
+    fi
+    local colors=""
+    if [[ -f "$themes_file" ]]; then
+        colors=$(awk '
+            /^\[active\]/ { in_act=1; in_thm=0; next }
+            /^\[/ {
+                in_act=0
+                in_thm=(target != "" && $0 == "[theme." target "]")
+                next
+            }
+            in_act && /^[[:space:]]*theme[[:space:]]*=/ {
+                val=$0
+                sub(/^[^=]*=[[:space:]]*/, "", val)
+                gsub(/"/, "", val)
+                sub(/[[:space:]]+#.*$/, "", val)
+                gsub(/[[:space:]]+/, "", val)
+                target=val
+            }
+            in_thm && /^[[:space:]]*(polybar_bg|polybar_bg_alt|polybar_fg|polybar_accent|polybar_urgent|term_bg|normbgcolor|selfgcolor|selbordercolor|term_color1|term_color2|term_color3|term_color6)[[:space:]]*=/ {
+                key=$0; sub(/=.*/, "", key); gsub(/[[:space:]]+/, "", key)
+                val=$0; sub(/^[^=]*=[[:space:]]*/, "", val); gsub(/"/, "", val)
+                sub(/[[:space:]]+#.*$/, "", val); gsub(/[[:space:]]+/, "", val)
+                if (val ~ /^#[0-9a-fA-F]{6}$/) {
+                    sub(/^#/, "", val)
+                    vals[key]=tolower(val)
+                }
+            }
+            function pick(a, b, c, def) {
+                if (a in vals && vals[a] != "") return vals[a]
+                if (b in vals && vals[b] != "") return vals[b]
+                if (c in vals && vals[c] != "") return vals[c]
+                return def
+            }
+            END {
+                printf "%s %s %s %s %s %s %s\n",
+                    pick("polybar_bg", "term_bg", "normbgcolor", "2e3440"),
+                    pick("polybar_bg_alt", "normbgcolor", "term_bg", "3b4252"),
+                    pick("polybar_fg", "selfgcolor", "", "d8dee9"),
+                    pick("term_color6", "polybar_accent", "selbordercolor", "88c0d0"),
+                    pick("term_color2", "", "", "a3be8c"),
+                    pick("term_color3", "", "", "ebcb8b"),
+                    pick("polybar_urgent", "term_color1", "", "bf616a")
+            }
+        ' "$themes_file" 2>/dev/null || true)
+    fi
+    printf '%s\n' "${colors:-2e3440 3b4252 d8dee9 88c0d0 a3be8c ebcb8b bf616a}"
+}
+
+resolve_lock_image() {
+    local cfg val
+    for cfg in /etc/lightdm/slick-greeter.conf /etc/lightdm/lightdm-gtk-greeter.conf; do
+        [[ -r "$cfg" ]] || continue
+        val=$(awk -F= '/^[[:space:]]*background[[:space:]]*=/{
+            v=$2
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+            print v
+            exit
+        }' "$cfg" 2>/dev/null || true)
+        if [[ -n "$val" && -r "$val" ]]; then
+            printf '%s\n' "$val"
+            return 0
+        fi
+    done
+    return 1
+}
+
 LOCKER_CMD=()
-if command -v slock >/dev/null 2>&1; then
+if command -v i3lock >/dev/null 2>&1; then
+    read -r BG SURFACE FG ACCENT GREEN YELLOW RED < <(resolve_theme_colors)
+    BG_IMG="$(resolve_lock_image || true)"
+    I3LOCK_VER="$(i3lock --version 2>&1 || true)"
+
+    if [[ "$I3LOCK_VER" =~ (color|\.c\.|Raymond[[:space:]]+Li) ]]; then
+        LOCKER_CMD=(
+            i3lock -n -e -f
+            -c "${BG}ff"
+            --indicator
+            --radius=92
+            --ring-width=5
+            --ind-pos="x+w/2:y+h*0.58"
+            --clock
+            --time-str="%H:%M"
+            --date-str="%a, %b %d"
+            --time-pos="ix:iy-4"
+            --date-pos="tx:ty+24"
+            --time-font="MesloLGS NF"
+            --date-font="MesloLGS NF"
+            --verif-font="MesloLGS NF"
+            --wrong-font="MesloLGS NF"
+            --layout-font="MesloLGS NF"
+            --time-size=32
+            --date-size=13
+            --verif-size=14
+            --wrong-size=14
+            --inside-color="${BG}cc"
+            --ring-color="${SURFACE}ff"
+            --line-uses-inside
+            --insidever-color="${BG}dd"
+            --ringver-color="${GREEN}ff"
+            --insidewrong-color="${BG}dd"
+            --ringwrong-color="${RED}ff"
+            --keyhl-color="${ACCENT}ff"
+            --bshl-color="${YELLOW}ff"
+            --separator-color="${BG}ff"
+            --time-color="${FG}ff"
+            --date-color="${FG}cc"
+            --verif-color="${GREEN}ff"
+            --wrong-color="${RED}ff"
+            --modif-color="${YELLOW}ff"
+            --verif-text="Verifying"
+            --wrong-text="Wrong"
+            --noinput-text=""
+            --lock-text="Locking"
+            --lockfailed-text="Failed"
+            --pass-media-keys
+            --pass-volume-keys
+            --pass-screen-keys
+        )
+        if [[ -n "$BG_IMG" ]]; then
+            LOCKER_CMD+=(-i "$BG_IMG" -F)
+        fi
+    else
+        # Stock i3lock: solid theme color, plus static PNG wallpaper if compatible
+        LOCKER_CMD=(i3lock -n -e -f -c "$BG")
+        if [[ -n "$BG_IMG" && "$BG_IMG" == *.[pP][nN][gG] ]]; then
+            LOCKER_CMD+=(-i "$BG_IMG")
+        fi
+    fi
+elif command -v slock >/dev/null 2>&1; then
     LOCKER_CMD=(slock)
-elif command -v i3lock >/dev/null 2>&1; then
-    # -n/--nofork keeps i3lock in the foreground so xss-lock tracks lock state
-    LOCKER_CMD=(i3lock -n)
 else
-    msg="No supported screen locker found (checked: slock, i3lock)."
+    msg="No supported screen locker found (checked: i3lock, slock)."
     printf 'dwm-lock: %s\n' "$msg" >&2
     if command -v notify-send >/dev/null 2>&1; then
         notify-send -u critical "dwm-lock" "$msg" >/dev/null 2>&1 || true

@@ -94,7 +94,8 @@ All scripts in `scripts/` (except `autostart*`) are symlinked into `~/.local/bin
 | `dwm-wifi` | `nmcli` Rofi Wi-Fi manager (also bound to Polybar `wlan` module) |
 | `dwm-view` | EWMH workspace switcher used by Polybar numbered pills |
 | `dwm-clipboard` | `copyq` modal toggle (`Super`+`V`) |
-| `dwm-lock` | Screen locker (`slock` / `i3lock` fallback) |
+| `dwm-lock` | Screen locker (`i3lock` themed from `themes.toml`, `slock` fallback) |
+| `dwm-lightdm-wall` | Rofi/CLI LightDM login wallpaper switcher (`Super`+`Ctrl`+`W`) |
 | `dwm-terminal` | Auto-detects `ghostty`, `kitty`, `alacritty`, `st`, `xterm` |
 | `theme-apply.sh` | Applies active theme from `themes.toml` across all apps |
 | `webapp-create` / `webapp-launch` | Create and launch standalone browser web app windows |
