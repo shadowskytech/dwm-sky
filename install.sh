@@ -116,7 +116,8 @@ fi
 
 # ── Build & Install ──────────────────────────────────────
 cd "$REPO_DIR"
-sudo make clean install
+make clean && make
+sudo make install
 
 # ── Done ─────────────────────────────────────────────────
 echo ""
@@ -125,7 +126,7 @@ echo "║          Installation Complete!           ║"
 echo "╚═══════════════════════════════════════════╝"
 echo ""
 info "Detected: $DISTRO_NAME"
-echo "  • Edit config.h to customize, then: make && sudo make install"
+echo "  • Customize hotkeys, themes & rules in ~/.config/dwm-sky/*.toml (live reload)"
 echo "  • Log out and select 'dwm', or start with: startx"
 echo ""
 echo "  SUPER+/   keybind viewer     SUPER+X  terminal"
