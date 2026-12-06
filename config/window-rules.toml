@@ -34,8 +34,8 @@ rules = [
   # ── floating ─────────────────────────────────────────────────────────────
   { class="copyq",          isfloating=1, iscentered=0 },
   { class="Copyq",          isfloating=1, iscentered=0 },
+  { class="pavucontrol",    isfloating=1, iscentered=1 },
   # { class="Gimp",           isfloating=1 },
-  # { class="pavucontrol",    isfloating=1 },
 
   # ── assign to tag ────────────────────────────────────────────────────────
   # { class="firefox",        tags=2 },
