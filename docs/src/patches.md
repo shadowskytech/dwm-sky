@@ -90,6 +90,7 @@ All scripts in `scripts/` (except `autostart*`) are symlinked into `~/.local/bin
 | `dwm-screenshot` | Wrapper for `maim` + `slop` + `xclip` (`full`, `gui`, `clip`, `delay`, `menu`) |
 | `dwm-record` | Screen recorder toggle (`gpu-screen-recorder` with `ffmpeg` fallback) |
 | `dwm-audio` | PipeWire/Pulse volume & mute with Dunst OSD (`wpctl` / `pactl` / `amixer`) |
+| `dwm-mixer` | Audio mixer launcher (`wiremix` in floating terminal, `pavucontrol` fallback) |
 | `dwm-wifi` | `nmcli` Rofi Wi-Fi manager (also bound to Polybar `wlan` module) |
 | `dwm-view` | EWMH workspace switcher used by Polybar numbered pills |
 | `dwm-clipboard` | `copyq` modal toggle (`Super`+`V`) |

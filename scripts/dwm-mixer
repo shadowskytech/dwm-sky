@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# dwm-mixer — Launch wiremix in the detected terminal, falling back to pavucontrol.
+set -u
+
+TITLE="Volume Control"
+
+if command -v wiremix >/dev/null 2>&1; then
+    for term in ghostty kitty alacritty st xterm; do
+        command -v "$term" >/dev/null 2>&1 || continue
+        case "$term" in
+            ghostty)   exec ghostty --title="$TITLE" -e wiremix ;;
+            kitty)     exec kitty --title "$TITLE" wiremix ;;
+            alacritty) exec alacritty -T "$TITLE" -o window.dimensions.lines=32 -e wiremix ;;
+            st)        exec st -t "$TITLE" -e wiremix ;;
+            xterm)     exec xterm -T "$TITLE" -e wiremix ;;
+        esac
+    done
+fi
+
+if command -v pavucontrol >/dev/null 2>&1; then
+    exec pavucontrol
+fi
+
+msg="Neither wiremix (+ terminal) nor pavucontrol is installed."
+printf 'dwm-mixer: %s\n' "$msg" >&2
+if command -v notify-send >/dev/null 2>&1; then
+    notify-send -u critical "dwm-mixer" "$msg" >/dev/null 2>&1 || true
+fi
+exit 1

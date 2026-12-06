@@ -19,7 +19,7 @@ Navigate by hovering/clicking or typing to filter. Press `Esc` or right-click to
 | **Clipboard** | Toggle `dwm-clipboard` (`copyq` history modal) |
 | **Keybindings** | Open `dwm-keybinds` searchable cheatsheet |
 | **Random Wallpaper** | Pick a random image from `~/Pictures/backgrounds/` via `feh` |
-| **Audio Settings** | Launch `pavucontrol` |
+| **Audio Settings** | Launch `dwm-mixer` (`wiremix` in floating terminal, or `pavucontrol` fallback) |
 | **GTK Appearance** | Launch `nwg-look` |
 | **Toggle Compositor** | Start or stop `picom` |
 | **Restart Polybar** | Relaunch `~/.config/polybar/launch.sh` |

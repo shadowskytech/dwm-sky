@@ -38,7 +38,7 @@ cd dwm-sky
 
 What `./install.sh` does:
 1. Installs build tools (`base-devel`, X11/Xft/Xinerama/Imlib2/XCB dev libs), Xorg (or keeps existing Xlibre), and `xinit`/`xrandr`/`xsetroot`/`xset`.
-2. Installs desktop runtime tools (`rofi`, `picom`, `dunst`, `feh`, `maim`, `slop`, `xclip`, `xdotool`, `dex`, `mate-polkit`, `brightnessctl`, `slock`, `xss-lock`, `copyq`, `playerctl`, `xsettingsd`, `xdg-utils`, `pipewire`, `pipewire-pulse`, `wireplumber`, `pavucontrol`, `networkmanager`, `ffmpeg`, `gpu-screen-recorder`, `python`, `thunar`, `thunar-archive-plugin`, `engrampa`, `unrar`, `7zip`, `nwg-look`, etc.).
+2. Installs desktop runtime tools (`rofi`, `picom`, `dunst`, `feh`, `maim`, `slop`, `xclip`, `xdotool`, `dex`, `mate-polkit`, `brightnessctl`, `slock`, `xss-lock`, `copyq`, `playerctl`, `xsettingsd`, `xdg-utils`, `pipewire`, `pipewire-pulse`, `wireplumber`, `wiremix`, `networkmanager`, `ffmpeg`, `gpu-screen-recorder`, `python`, `thunar`, `thunar-archive-plugin`, `engrampa`, `unrar`, `7zip`, `nwg-look`, etc.).
 3. Enables `NetworkManager` (skipped if `systemd-networkd` is active).
 4. Installs MesloLGS Nerd Font, Noto Color Emoji, bundled `DwmSkyLogo`/icon fonts, GTK/Qt theme engines (`qt5ct`, `qt6ct`, `kvantum`, `adwaita-icon-theme`, etc.), and Nord wallpapers in `~/Pictures/backgrounds/`.
 5. Configures LightDM (`slick-greeter`) if no display manager is present.
@@ -66,7 +66,7 @@ sudo pacman -S --needed base-devel libx11 libxft libxinerama imlib2 libxcb xcb-u
 
 # Desktop runtime
 sudo pacman -S --needed rofi picom dunst feh maim slop xclip xdotool dex mate-polkit \
-  pipewire pipewire-pulse wireplumber pavucontrol alsa-utils brightnessctl slock xss-lock \
+  pipewire pipewire-pulse wireplumber wiremix alsa-utils brightnessctl slock xss-lock \
   copyq playerctl xsettingsd xdg-utils xdg-user-dirs xdg-desktop-portal-gtk networkmanager \
   libnotify gnome-keyring thunar gvfs tumbler thunar-archive-plugin engrampa unrar 7zip nwg-look polybar \
   ffmpeg gpu-screen-recorder python git rsync unzip xorg-xprop
@@ -216,7 +216,7 @@ When changes DO require a C recompile (`make && sudo make install`):
   - **Left logo** → opens `dwm-controlcenter` (`Super + F1`)
   - **Workspace pills** → click to switch tag (`dwm-view`)
   - **Wi-Fi (`wlan`)** → click to open `dwm-wifi` (also updates live via `nmcli`)
-  - **Audio** → scroll wheel / click volume (`pavucontrol`)
+  - **Audio** → scroll wheel / right-click volume (`dwm-mixer` → `wiremix` or `pavucontrol`)
   - **Backlight (laptop)** → mouse wheel scrolls screen brightness
 - **Why laptop backlight needs the `udev` rule:** Writing to `/sys/class/backlight/*/brightness` defaults to `root:root 0644`. Installing `/etc/udev/rules.d/90-backlight.rules` sets the sysfs node group to `video` with `0664` (`g+w`) on boot/udev events, and adding your user to the `video` group lets Polybar's scroll handler adjust brightness without `sudo`.
   - *Note on `video` group:* On multi-user systems, `video` grants access to DRI/display/media devices (which a logged-in desktop session normally already grants via `logind` ACLs); on a personal single-user workstation/laptop there is no extra risk, and it is strictly scoped to display hardware rather than giving passwordless `sudo`.

@@ -161,6 +161,8 @@ launch_gui() {
     local app="$1"
     if command -v "$app" >/dev/null 2>&1; then
         setsid "$app" </dev/null >/dev/null 2>&1 &
+    elif [ -x "$SCRIPT_DIR/$app" ]; then
+        setsid "$SCRIPT_DIR/$app" </dev/null >/dev/null 2>&1 &
     else
         notify "$app is not installed" --urgency=critical
     fi
@@ -195,7 +197,7 @@ main() {
             *"Clipboard"*)         run_helper dwm-clipboard toggle ;;
             *"Keybindings"*)       run_helper dwm-keybinds ;;
             *"Random Wallpaper"*)  randomize_wallpaper ;;
-            *"Audio Settings"*)    launch_gui pavucontrol ;;
+            *"Audio Settings"*)    launch_gui dwm-mixer ;;
             *"GTK Appearance"*)    launch_gui nwg-look ;;
             *"Toggle Compositor"*)
                 if pgrep -x picom >/dev/null 2>&1; then
