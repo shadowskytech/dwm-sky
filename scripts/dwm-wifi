@@ -211,7 +211,7 @@ connect_ssid() {
     fi
 }
 
-RESCAN_MODE="auto"
+RESCAN_MODE="no"
 while true; do
     radio="$(nmcli radio wifi 2>/dev/null || echo "disabled")"
     if [ "$radio" != "enabled" ]; then
