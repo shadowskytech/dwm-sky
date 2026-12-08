@@ -1,6 +1,6 @@
 # Control Center
 
-The Control Center is a flat Rofi quick-menu for theme switching, capture tools, Wi-Fi, system checks, and quick toggles.
+The Control Center is a flat Rofi quick-menu for capture tools, Wi-Fi, system checks, and quick toggles.
 
 **Open:** `Super` + `F1`, click the Polybar left logo, or run `dwm-controlcenter` from a terminal.
 
@@ -12,7 +12,6 @@ Navigate by hovering/clicking or typing to filter. Press `Esc` or right-click to
 
 | Entry | Action |
 |---|---|
-| **Switch Theme** | Pick from all `[theme.*]` entries in `~/.config/dwm-sky/themes.toml` and apply live |
 | **Wi-Fi Networks** | Launch `dwm-wifi` (`nmcli` Rofi manager) |
 | **Screenshot** | Open `dwm-screenshot menu` (Area → Clip/File, Fullscreen, Fullscreen in 3s for Rofi/menus) |
 | **Screen Record** | Open `dwm-record menu` (Start/Stop, desktop vs mic audio via `gpu-screen-recorder` / `ffmpeg`) |

@@ -31,8 +31,8 @@ menu() {
     local prompt="$1" mesg="${2:-}"
     local args=(
         -dmenu -i -p "  $prompt"
-        -hover-select -me-select-entry "" -me-accept-entry "MousePrimary"
-        -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary"
+        -hover-select -me-select-entry "" -me-accept-entry "!MousePrimary"
+        -kb-cancel "Escape,Control+g,Control+bracketleft,!MouseSecondary"
     )
     [ -n "$THEME_FILE" ] && args+=(-theme "$THEME_FILE" -theme-str 'listview { lines: 14; }')
     [ -n "$mesg" ] && args+=(-mesg "$mesg")
@@ -42,6 +42,8 @@ menu() {
 run_helper() {
     local name="$1"
     shift
+    # Let exiting parent Rofi finish releasing its X11 pointer/keyboard grab.
+    sleep 0.1
     if command -v "$name" >/dev/null 2>&1; then
         "$name" "$@" || true
     elif [ -x "$SCRIPT_DIR/$name" ]; then
@@ -61,43 +63,6 @@ spawn_in_terminal() {
         setsid kitty "$@" </dev/null >/dev/null 2>&1 &
     else
         setsid "$term" -e "$@" </dev/null >/dev/null 2>&1 &
-    fi
-}
-
-switch_theme() {
-    local themes_file="$CFG_DIR/themes.toml"
-    [ -f "$themes_file" ] || { notify "themes.toml not found" --urgency=critical; return 0; }
-
-    local themes=() current line chosen selected tmp
-    while IFS= read -r line; do
-        [[ "$line" =~ ^\[theme\.([a-zA-Z0-9_-]+)\] ]] && themes+=("${BASH_REMATCH[1]}")
-    done < "$themes_file"
-    [ "${#themes[@]}" -gt 0 ] || { notify "No themes found in themes.toml" --urgency=critical; return 0; }
-
-    current=$(awk '/^\[active\]/{f=1} f && /^theme[[:space:]]*=/{match($0,/"([^"]+)"/,a); print a[1]; exit}' "$themes_file")
-
-    local display=("  ← Back")
-    for t in "${themes[@]}"; do
-        [ "$t" = "$current" ] && display+=("  $t  (active)") || display+=("  $t")
-    done
-
-    chosen=$(printf '%s\n' "${display[@]}" | menu "Select Theme" "Active: ${current:-unset} · Esc / Right-click to go back") || return 1
-    [[ "$chosen" == *"← Back"* ]] && return 1
-
-    selected="${chosen#"${chosen%%[![:space:]]*}"}"
-    selected="${selected%%[[:space:]]*}"
-    [ -z "$selected" ] || [ "$selected" = "$current" ] && return 0
-
-    tmp=$(mktemp "${themes_file}.tmp.XXXXXX")
-    if awk -v new="$selected" '/^\[active\]/{f=1} f && /^theme[[:space:]]*=/{sub(/"[^"]*"/,"\"" new "\""); f=0} {print}' "$themes_file" > "$tmp" \
-        && cat "$tmp" > "$themes_file"; then
-        rm -f "$tmp"
-        local appearance_apply="$DATA_DIR/scripts/global-appearance-apply.sh"
-        [ -x "$appearance_apply" ] && "$appearance_apply" >/dev/null 2>&1 || true
-        notify "Theme: $selected" "Applying…"
-    else
-        rm -f "$tmp"
-        notify "Could not update themes.toml" --urgency=critical
     fi
 }
 
@@ -170,7 +135,6 @@ launch_gui() {
 
 main() {
     local items=(
-        "󰸌  Switch Theme"
         "󰤨  Wi-Fi Networks"
         "󰹑  Screenshot"
         "󰕧  Screen Record"
@@ -190,7 +154,6 @@ main() {
         chosen=$(printf '%s\n' "${items[@]}" | menu "DWM Control Center" "SUPER+F1 · Click or type · Esc / Right-click to close") || exit 0
 
         case "$chosen" in
-            *"Switch Theme"*)      switch_theme || continue ;;
             *"Wi-Fi Networks"*)    run_helper dwm-wifi ;;
             *"Screenshot"*)        run_helper dwm-screenshot menu ;;
             *"Screen Record"*)     run_helper dwm-record menu ;;

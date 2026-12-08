@@ -8,7 +8,7 @@ A clean, modular X11 desktop built around a patched **dwm** window manager with 
 ## Highlights
 
 - **Live TOML configuration** in `~/.config/dwm-sky/` (`hotkeys.toml`, `themes.toml`, `window-rules.toml`) — save and apply immediately without recompiling.
-- **15 coordinated themes** (`nord`, `dracula`, `gruvbox`, `catppuccin`, `tokyonight`, `onedark`, `solarized`, `rosepine`, `everforest`, `monochrome`, plus light variants) synced across dwm, Polybar, Rofi, terminal, GTK/Qt, and greeter.
+- **Nord theme** synced across dwm, Polybar, Rofi, terminal, GTK/Qt, Dunst, and lockscreen.
 - **Patched dwm** — `pertag`, `cfact`, `movestack`, `swallow`, 3-state fullscreen, EWMH workspace compliance, Xinerama multi-monitor, and systray fallback.
 - **Auto laptop/desktop Polybar** — switches between desktop and laptop layouts automatically, with clickable logo, workspace pills, PipeWire volume, `dwm-wifi` manager, and backlight scroll.
 - **Integrated utilities (`~/.local/bin`)** — `dwm-controlcenter` (`Super+F1`), `dwm-keybinds` (`Super+/`), `dwm-screenshot` (`maim` + `slop` + `xclip`), `dwm-record` (`gpu-screen-recorder` / `ffmpeg`), `dwm-audio` (`wpctl`), `dwm-clipboard` (`copyq`), `dwm-wifi`, `dwm-lock`, and `webapp-create`/`webapp-launch`.

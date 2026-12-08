@@ -8,8 +8,8 @@ configuration {
   display-combi:   "";
   hover-select:    true;
   me-select-entry: "";
-  me-accept-entry: "MousePrimary";
-  kb-cancel:       "Escape,Control+g,Control+bracketleft,MouseSecondary";
+  me-accept-entry: "!MousePrimary";
+  kb-cancel:       "Escape,Control+g,Control+bracketleft,!MouseSecondary";
 }
 
 @theme "themes/sidetab-nord.rasi"

@@ -76,7 +76,7 @@ show_menu() {
     for dir in "$HOME/.config/rofi/themes" "$HOME/.local/share/dwm-sky/config/rofi/themes"; do
         [ -f "$dir/controlcenter.rasi" ] && { theme="$dir/controlcenter.rasi"; break; }
     done
-    local args=(-dmenu -i -p "  Screenshot" -hover-select -me-select-entry "" -me-accept-entry "MousePrimary" -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary")
+    local args=(-dmenu -i -p "  Screenshot" -hover-select -me-select-entry "" -me-accept-entry "!MousePrimary" -kb-cancel "Escape,Control+g,Control+bracketleft,!MouseSecondary")
     [ -n "$theme" ] && args+=(-theme "$theme")
 
     local chosen

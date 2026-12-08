@@ -31,10 +31,11 @@ dwm: ${OBJ}
 clean:
 	rm -f dwm ${OBJ} *.orig *.rej test_tomlparser
 
-test: debug/test_tomlparser.c tomlparser.c tomlparser.h
+test: debug/test_tomlparser.c tomlparser.c tomlparser.h debug/test_theme_apply.sh
 	${CC} -std=c99 -pedantic -Wall -Wextra -Werror debug/test_tomlparser.c tomlparser.c -o test_tomlparser
 	./test_tomlparser
 	rm -f test_tomlparser
+	bash debug/test_theme_apply.sh
 
 install: all
 	@echo ""

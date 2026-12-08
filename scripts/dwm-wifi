@@ -33,8 +33,8 @@ rofi_menu() {
     shift 2
     local args=(
         -dmenu -i -p "$prompt"
-        -hover-select -me-select-entry "" -me-accept-entry "MousePrimary"
-        -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary"
+        -hover-select -me-select-entry "" -me-accept-entry "!MousePrimary"
+        -kb-cancel "Escape,Control+g,Control+bracketleft,!MouseSecondary"
     )
     [ -f "${THEME_FILE:-}" ] && args+=(-theme "$THEME_FILE")
     [ -n "$mesg" ] && args+=(-mesg "$mesg")
@@ -45,7 +45,7 @@ prompt_password() {
     local ssid="$1"
     local args=(
         -dmenu -password -lines 0
-        -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary"
+        -kb-cancel "Escape,Control+g,Control+bracketleft,!MouseSecondary"
         -p "Password ($ssid)"
     )
     if [ -f "${THEME_FILE:-}" ]; then

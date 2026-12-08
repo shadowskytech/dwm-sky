@@ -7,7 +7,7 @@ set -euo pipefail
 rofi_menu() {
     local prompt="$1" lines="$2" height="$3"
     rofi -dmenu -i -no-show-icons -p "$prompt" \
-        -hover-select -me-select-entry "" -me-accept-entry "MousePrimary" \
+        -hover-select -me-select-entry "" -me-accept-entry "!MousePrimary" \
         -config "$HOME/.config/rofi/config.rasi" \
         -theme-str "
             window { location: center; anchor: center; width: 240px; height: ${height}; border: 2px; border-color: #88C0D0; border-radius: 6px; padding: 8px; }
@@ -23,6 +23,7 @@ rofi_menu() {
 
 confirm() {
     local choice
+    sleep 0.1
     choice="$(printf 'Yes\nNo\n' | rofi_menu "$1" 2 145px)" || return 1
     [[ "$choice" == "Yes" ]]
 }

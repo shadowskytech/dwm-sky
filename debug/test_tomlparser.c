@@ -32,11 +32,11 @@ test_repo_configs(void)
 	assert(toml_table_count(&doc, "buttons") == 6);
 
 	assert(toml_parse("config/themes.toml", &doc) == 1);
-	assert(doc.n > 512); /* Regression: themes.toml previously overflowed 512 entries */
+	assert(doc.n >= 30);
 	v = toml_get(&doc, "active", "theme");
 	assert(v && v->type == TOML_STRING && strcmp(v->s, "nord") == 0);
-	v = toml_get(&doc, "theme.tokyonight-day", "polybar_urgent");
-	assert(v && v->type == TOML_STRING && strcmp(v->s, "#F52A65") == 0);
+	v = toml_get(&doc, "theme.nord", "polybar_urgent");
+	assert(v && v->type == TOML_STRING && strcmp(v->s, "#bf616a") == 0);
 
 	assert(toml_parse("config/window-rules.toml", &doc) == 1);
 	assert(toml_table_count(&doc, "rules") >= 8);
@@ -142,6 +142,20 @@ test_malformed_inputs(void)
 static void
 test_entry_limit(void)
 {
+	/* Verify files between legacy 512 cap and TOML_MAX_ENTRIES (1024) parse */
+	char path_ok[] = "/tmp/toml_600_XXXXXX";
+	int fd_ok = mkstemp(path_ok);
+	assert(fd_ok >= 0);
+	FILE *f_ok = fdopen(fd_ok, "w");
+	assert(f_ok != NULL);
+	fputs("[bulk]\n", f_ok);
+	for (int i = 0; i < 600; i++)
+		fprintf(f_ok, "k%d = %d\n", i, i);
+	fclose(f_ok);
+	assert(toml_parse(path_ok, &doc) == 1);
+	assert(doc.n == 600);
+	unlink(path_ok);
+
 	char path[] = "/tmp/toml_limit_XXXXXX";
 	int fd = mkstemp(path);
 	assert(fd >= 0);

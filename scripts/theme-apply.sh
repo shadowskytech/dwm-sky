@@ -16,72 +16,79 @@ for arg in "$@"; do
 done
 
 # ── Locate themes.toml ────────────────────────────────────────────────────────
-THEMES_FILE="$HOME/.config/dwm-sky/themes.toml"
+THEMES_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/dwm-sky/themes.toml"
 if [[ ! -f "$THEMES_FILE" ]]; then
     echo "theme-apply: themes.toml not found at $THEMES_FILE" >&2
     exit 1
 fi
 
-# ── Minimal TOML section reader ───────────────────────────────────────────────
-# toml_get SECTION KEY FILE — prints the value or empty string
-toml_get() {
-    local section="$1" key="$2" file="$3"
-    awk -v sec="[$section]" -v key="$key" '
-        /^\[/ { in_sec = ($0 == sec) }
-        in_sec && $0 ~ "^[[:space:]]*" key "[[:space:]]*=" {
-            sub(/^[^=]*=[[:space:]]*/, "")
-            gsub(/"/, "")
-            gsub(/[[:space:]]+#.*$/, "")  # strip inline comments (not # in hex colors)
-            sub(/[[:space:]]+$/, "")
-            print; exit
-        }
-    ' "$file"
-}
-
-# ── Read active theme name ────────────────────────────────────────────────────
-THEME_NAME="$(toml_get "active" "theme" "$THEMES_FILE")"
-if [[ -z "$THEME_NAME" ]]; then
-    echo "theme-apply: no [active] theme set in $THEMES_FILE" >&2
+command -v python3 >/dev/null 2>&1 || {
+    echo "theme-apply: python3 is required" >&2
     exit 1
-fi
-
-SECTION="theme.$THEME_NAME"
-
-# ── Helper: read a value from the active theme section ───────────────────────
-theme_get() {
-    toml_get "$SECTION" "$1" "$THEMES_FILE"
 }
 
-# ── Read all theme values ─────────────────────────────────────────────────────
-TERM_BG="$(theme_get term_bg)"
-TERM_FG="$(theme_get term_fg)"
-TERM_CURSOR="$(theme_get term_cursor)"
-TERM_C0="$(theme_get term_color0)"
-TERM_C1="$(theme_get term_color1)"
-TERM_C2="$(theme_get term_color2)"
-TERM_C3="$(theme_get term_color3)"
-TERM_C4="$(theme_get term_color4)"
-TERM_C5="$(theme_get term_color5)"
-TERM_C6="$(theme_get term_color6)"
-TERM_C7="$(theme_get term_color7)"
-TERM_C8="$(theme_get term_color8)"
-TERM_C9="$(theme_get term_color9)"
-TERM_C10="$(theme_get term_color10)"
-TERM_C11="$(theme_get term_color11)"
-TERM_C12="$(theme_get term_color12)"
-TERM_C13="$(theme_get term_color13)"
-TERM_C14="$(theme_get term_color14)"
-TERM_C15="$(theme_get term_color15)"
+_theme_vars="$(
+python3 - "$THEMES_FILE" "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/settings.ini" <<'PY'
+import configparser, re, shlex, sys, tomllib
 
-GHOSTTY_THEME="$(theme_get ghostty_theme)"
-ROFI_THEME="$(theme_get rofi_theme)"
+with open(sys.argv[1], "rb") as f:
+    data = tomllib.load(f)
 
-PB_BG="$(theme_get polybar_bg)"
-PB_FG="$(theme_get polybar_fg)"
-PB_BG_ALT="$(theme_get polybar_bg_alt)"
-PB_FG_ALT="$(theme_get polybar_fg_alt)"
-PB_ACCENT="$(theme_get polybar_accent)"
-PB_URGENT="$(theme_get polybar_urgent)"
+name = data.get("active", {}).get("theme", "")
+if not isinstance(name, str) or not name:
+    sys.exit("theme-apply: no [active] theme set in themes.toml")
+
+sec = data.get("theme", {}).get(name, {})
+if not isinstance(sec, dict):
+    sys.exit(f"theme-apply: missing [theme.{name}] in themes.toml")
+
+def get_str(k):
+    v = sec.get(k, "")
+    return str(v).strip() if v is not None else ""
+
+hex_re = re.compile(r"^#[0-9a-fA-F]{6}$")
+hex_keys = (
+    ["term_bg", "term_fg", "term_cursor"]
+    + [f"term_color{i}" for i in range(16)]
+    + ["polybar_bg", "polybar_fg", "polybar_bg_alt", "polybar_fg_alt", "polybar_accent", "polybar_urgent"]
+)
+for k in hex_keys:
+    val = get_str(k)
+    if val and not hex_re.match(val):
+        sys.exit(f"theme-apply: invalid hex color for {k} in [theme.{name}]: {val}")
+
+cursor_theme, cursor_size = "Bibata-Modern-Ice", "24"
+try:
+    cp = configparser.ConfigParser()
+    if cp.read(sys.argv[2]) and cp.has_section("Settings"):
+        cursor_theme = cp.get("Settings", "gtk-cursor-theme-name", fallback=cursor_theme).strip() or cursor_theme
+        raw_size = cp.get("Settings", "gtk-cursor-theme-size", fallback=cursor_size).strip()
+        cursor_size = str(int(raw_size))
+except Exception:
+    pass
+
+fields = {
+    "THEME_NAME": name,
+    "TERM_BG": get_str("term_bg"),
+    "TERM_FG": get_str("term_fg"),
+    "TERM_CURSOR": get_str("term_cursor"),
+    **{f"TERM_C{i}": get_str(f"term_color{i}") for i in range(16)},
+    "GHOSTTY_THEME": get_str("ghostty_theme"),
+    "ROFI_THEME": get_str("rofi_theme"),
+    "PB_BG": get_str("polybar_bg"),
+    "PB_FG": get_str("polybar_fg"),
+    "PB_BG_ALT": get_str("polybar_bg_alt"),
+    "PB_FG_ALT": get_str("polybar_fg_alt"),
+    "PB_ACCENT": get_str("polybar_accent"),
+    "PB_URGENT": get_str("polybar_urgent"),
+    "CURSOR_THEME": cursor_theme,
+    "CURSOR_SIZE": cursor_size,
+}
+for k, v in fields.items():
+    print(f"{k}={shlex.quote(v)}")
+PY
+)"
+eval "$_theme_vars"
 
 # ══════════════════════════════════════════════════════════════════════════════
 # ALACRITTY — write ~/.config/alacritty/active-theme.toml
@@ -321,8 +328,8 @@ mkdir -p "$(dirname "$THEME_ENV_FILE")"
 cat >"$THEME_ENV_FILE" <<EOF
 # Auto-generated by theme-apply.sh — do not edit manually.
 export QT_QPA_PLATFORMTHEME="qt5ct:qt6ct"
-export XCURSOR_THEME="Bibata-Modern-Ice"
-export XCURSOR_SIZE=24
+export XCURSOR_THEME="$CURSOR_THEME"
+export XCURSOR_SIZE="$CURSOR_SIZE"
 EOF
 
 # Propagate to user services and D-Bus-activated services in this session
@@ -330,7 +337,7 @@ if command -v systemctl &>/dev/null; then
     systemctl --user import-environment QT_QPA_PLATFORMTHEME XCURSOR_THEME XCURSOR_SIZE 2>/dev/null || true
 fi
 if command -v dbus-update-activation-environment &>/dev/null; then
-    dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME="qt5ct:qt6ct" XCURSOR_THEME="Bibata-Modern-Ice" XCURSOR_SIZE="24" 2>/dev/null || true
+    dbus-update-activation-environment --systemd QT_QPA_PLATFORMTHEME="qt5ct:qt6ct" XCURSOR_THEME="$CURSOR_THEME" XCURSOR_SIZE="$CURSOR_SIZE" 2>/dev/null || true
 fi
 
 

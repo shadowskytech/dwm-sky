@@ -304,7 +304,7 @@ static void load_themes_toml(const char *user_path, const char *default_path);
 static void load_rules_toml(const char *user_path, const char *default_path);
 static void notify_bad_config(const char *filename, const char *reason);
 static void load_configs(void);
-static void reload_config(void);
+static void reload_config(int apply_theme);
 static void setup_inotify(void);
 static void *toml_alloc(size_t sz);
 
@@ -2210,7 +2210,7 @@ run(void)
 		/* Handle SIGUSR1-triggered reload */
 		if (sig_reload_pending) {
 			sig_reload_pending = 0;
-			reload_config();
+			reload_config(1);
 		}
 
 		FD_ZERO(&rfds);
@@ -2232,17 +2232,22 @@ run(void)
 			ssize_t nr = read(inotify_fd, ibuf, sizeof(ibuf));
 			if (nr > 0) {
 				int need_reload = 0;
+				int need_theme_apply = 0;
 				char *ptr = ibuf;
 				while (ptr < ibuf + nr) {
 					struct inotify_event *ie = (struct inotify_event *)ptr;
-					if (ie->len > 0 &&
-					    (strcmp(ie->name, "hotkeys.toml")      == 0 ||
-					     strcmp(ie->name, "themes.toml")       == 0 ||
-					     strcmp(ie->name, "window-rules.toml") == 0))
-						need_reload = 1;
+					if (ie->len > 0) {
+						if (strcmp(ie->name, "themes.toml") == 0) {
+							need_reload = 1;
+							need_theme_apply = 1;
+						} else if (strcmp(ie->name, "hotkeys.toml") == 0 ||
+						           strcmp(ie->name, "window-rules.toml") == 0) {
+							need_reload = 1;
+						}
+					}
 					ptr += sizeof(struct inotify_event) + ie->len;
 				}
-				if (need_reload) reload_config();
+				if (need_reload) reload_config(need_theme_apply);
 			}
 		}
 	}
@@ -3176,9 +3181,10 @@ load_configs(void)
 }
 
 static void
-reload_config(void)
+reload_config(int apply_theme)
 {
 	load_configs();
+	if (!apply_theme) return;
 
 	/* Spawn theme-apply script asynchronously to update terminal/rofi/polybar */
 	{

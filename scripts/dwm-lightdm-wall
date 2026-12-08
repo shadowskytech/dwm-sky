@@ -47,8 +47,8 @@ pick_via_rofi() {
 
     local args=(
         -dmenu -i -p "  LightDM Wall"
-        -hover-select -me-select-entry "" -me-accept-entry "MousePrimary"
-        -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary"
+        -hover-select -me-select-entry "" -me-accept-entry "!MousePrimary"
+        -kb-cancel "Escape,Control+g,Control+bracketleft,!MouseSecondary"
         -mesg "Updates /etc/lightdm wallpaper (JPG/PNG)"
     )
     [ -n "$theme" ] && args+=(-theme "$theme" -theme-str 'listview { lines: 12; }')

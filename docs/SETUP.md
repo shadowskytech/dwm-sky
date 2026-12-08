@@ -99,7 +99,7 @@ Use this checklist when validating changes on a clean Arch VM (`qemu`):
 - [ ] Test workspace switching: `Super+1..9` and clicking numbered workspace pills on Polybar
 - [ ] Test screenshots (`Super+P`, `Super+Shift+P`, `Super+Ctrl+P`) + recording (`Super+Shift+R`) + clipboard (`Super+V`)
 - [ ] Test audio (`XF86AudioRaiseVolume` / `Super+Ctrl+Up`) and brightness (`Super+Shift+Up/Down` + Polybar scroll if VM exposes backlight)
-- [ ] Edit `~/.config/dwm-sky/themes.toml` (or switch theme in `Super+F1`) and verify live update across dwm, Polybar, Rofi, and terminal
+- [ ] Edit `~/.config/dwm-sky/themes.toml` (for example `borderpx` or Nord colors) and verify live update across dwm, Polybar, Rofi, and terminal
 
 ---
 
@@ -198,8 +198,8 @@ Edit any of these three files in `~/.config/dwm-sky/` and **save** — `dwm` wat
 1. **`hotkeys.toml`** — `[vars]` (e.g. `terminal = "dwm-terminal"`), `keys = [...]`, `tag_keys = [...]`, `buttons = [...]`.
    - Changes here require no recompile.
    - Tip: If edits stop working, check syntax via **Control Center (`Super + F1`) → Validate Configs**.
-2. **`themes.toml`** — `[active] theme = "nord"`, `[appearance] borderpx = 1`, and 15 built-in `[theme.*]` palettes (`nord`, `dracula`, `gruvbox`, `catppuccin`, `tokyonight`, `onedark`, `solarized`, `rosepine`, `everforest`, `monochrome`, plus light variants).
-   - Saving (or choosing **Switch Theme** in Control Center) runs `theme-apply.sh`, updating `dwm`, Polybar, Rofi, Alacritty/Kitty/Ghostty, `.Xresources`, GTK/Qt dark mode (`xsettingsd`/`dconf`), and greeters cleanly.
+2. **`themes.toml`** — `[active] theme = "nord"`, `[appearance] borderpx = 1`, and the `[theme.nord]` palette.
+   - Saving runs `theme-apply.sh`, updating `dwm`, Polybar, Rofi, Alacritty/Kitty/Ghostty, `.Xresources`, GTK/Qt dark mode (`xsettingsd`/`dconf`), and greeters cleanly.
 3. **`window-rules.toml`** — Force floating (`isfloating=1`), assign tags (`tags=2`), set monitor (`monitor=1`), or mark terminals for window swallowing (`isterminal=1`, `noswallow=1`).
    - Run `xprop | grep -E "WM_CLASS|WM_NAME"` and click a window to inspect exact `instance`, `class`, and `title`.
 

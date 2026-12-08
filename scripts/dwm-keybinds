@@ -98,8 +98,8 @@ done
 rofi_args=(
     -dmenu -i -markup-rows -p "  Keybindings"
     -mesg "Type to filter · Esc / Right-click / ← Back"
-    -hover-select -me-select-entry "" -me-accept-entry "MousePrimary"
-    -kb-cancel "Escape,Control+g,Control+bracketleft,MouseSecondary"
+    -hover-select -me-select-entry "" -me-accept-entry "!MousePrimary"
+    -kb-cancel "Escape,Control+g,Control+bracketleft,!MouseSecondary"
     -kb-row-left "" -kb-move-char-back "" -kb-custom-1 "Left"
 )
 if [[ -n "$THEME_FILE" ]]; then

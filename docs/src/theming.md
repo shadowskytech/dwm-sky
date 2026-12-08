@@ -11,30 +11,9 @@ theme = "nord"   # ← change this line to switch themes
 
 ## Available Themes
 
-### Dark
-
 | Theme | Description |
 |-------|-------------|
 | `nord` | Arctic, cool blue palette (default) |
-| `dracula` | Purple-tinted dark theme |
-| `gruvbox` | Warm retro earth tones |
-| `catppuccin` | Mocha variant — soft pastels |
-| `tokyonight` | Deep blue-grey night theme |
-| `onedark` | Atom One Dark inspired |
-| `solarized` | Dark variant of Solarized |
-| `rosepine` | Muted rose/pine tones |
-| `everforest` | Muted green forest palette |
-| `monochrome` | Black and white minimal |
-
-### Light
-
-| Theme | Description |
-|-------|-------------|
-| `catppuccin-latte` | Catppuccin light variant |
-| `gruvbox-light` | Warm light tones |
-| `solarized-light` | Classic Solarized light |
-| `rosepine-dawn` | Rose Pine dawn variant |
-| `tokyonight-day` | Tokyo Night day variant |
 
 ---
 
@@ -97,17 +76,7 @@ Then set `theme = "mytheme"` under `[active]` and save.
 
 ---
 
-## Applying Themes via Control Center
-
-Open the Control Center with `Super` + `F1` (or click the Polybar left logo), choose **Switch Theme**, and pick from the list. The theme updates dwm, Polybar, Rofi, terminal, GTK/Qt/dconf, and XSettings immediately.
-
----
-
-## Rofi Themes
-
-Rofi theme files live in `config/rofi/themes/`. The active theme's `rofi_theme` key selects which `.rasi` file is used.
-
-Available rofi themes: `nord`, `onedark`, `catppuccin`, `dracula`, `gruvbox`, `everforest`, `monochrome`, `rosepine`, `solarized`, `tokyonight`.
+Available rofi theme: `sidetab-nord`.
 
 ## Wallpapers
 
