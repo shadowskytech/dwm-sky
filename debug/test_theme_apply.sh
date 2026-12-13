@@ -73,7 +73,9 @@ grep -qF "scale > trough > highlight" "$XDG_CONFIG_HOME/gtk-4.0/dwm-sky.css"
 
 grep -qF '@import "dwm-sky.css";' "$XDG_CONFIG_HOME/gtk-3.0/gtk.css"
 grep -qF '/* user custom rule */' "$XDG_CONFIG_HOME/gtk-3.0/gtk.css"
-grep -qF 'Net/ThemeName "Adwaita-dark"' "$XDG_CONFIG_HOME/xsettingsd/xsettingsd.conf"
+grep -qF 'Net/ThemeName "Adwaita"' "$XDG_CONFIG_HOME/xsettingsd/xsettingsd.conf"
+grep -q '^gtk-theme-name=Adwaita$' "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
+grep -q '^gtk-application-prefer-dark-theme=1$' "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
 ! grep -q '^gtk-theme-name=' "$XDG_CONFIG_HOME/gtk-4.0/settings.ini"
 grep -q '^custom_palette=true$' "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf"
 grep -q '^custom_palette=false$' "$XDG_CONFIG_HOME/qt6ct/qt6ct.conf"
@@ -104,11 +106,37 @@ p3.load_from_path(os.path.join(cfg, "gtk-3.0/gtk.css"))
 if os.environ.get("DISPLAY"):
     Gtk3.init([])
     w = Gtk3.Window()
-    ctx = w.get_style_context()
-    ctx.add_provider(p3, Gtk3.STYLE_PROVIDER_PRIORITY_USER)
-    rgba = ctx.get_background_color(Gtk3.StateFlags.NORMAL)
-    bg = "#{:02x}{:02x}{:02x}".format(round(rgba.red * 255), round(rgba.green * 255), round(rgba.blue * 255))
-    assert bg == "#2e3440", f"expected nord #2e3440, got {bg}"
+    Gtk3.StyleContext.add_provider_for_screen(w.get_screen(), p3, Gtk3.STYLE_PROVIDER_PRIORITY_USER)
+    box = Gtk3.Box(orientation=Gtk3.Orientation.VERTICAL)
+    w.add(box)
+    btn = Gtk3.Button(label="Normal")
+    btn_flat = Gtk3.Button(label="Flat"); btn_flat.get_style_context().add_class("flat")
+    entry = Gtk3.Entry()
+    entry_dis = Gtk3.Entry(); entry_dis.set_sensitive(False)
+    ib = Gtk3.InfoBar(); ib.set_message_type(Gtk3.MessageType.INFO)
+    sb = Gtk3.Statusbar()
+    for wid in (btn, btn_flat, entry, entry_dis, ib, sb):
+        box.add(wid)
+    w.show_all()
+
+    def hex_bg(wid):
+        ctx = wid.get_style_context()
+        r = ctx.get_background_color(ctx.get_state())
+        return "#{:02x}{:02x}{:02x}".format(round(r.red * 255), round(r.green * 255), round(r.blue * 255))
+
+    def hex_fg(wid):
+        ctx = wid.get_style_context()
+        r = ctx.get_color(ctx.get_state())
+        return "#{:02x}{:02x}{:02x}".format(round(r.red * 255), round(r.green * 255), round(r.blue * 255))
+
+    assert hex_bg(w) == "#2e3440", f"expected window #2e3440, got {hex_bg(w)}"
+    assert hex_bg(btn) == "#3b4252", f"expected button #3b4252, got {hex_bg(btn)}"
+    assert hex_fg(btn) == "#d8dee9", f"expected button fg #d8dee9, got {hex_fg(btn)}"
+    assert btn_flat.get_style_context().get_background_color(btn_flat.get_style_context().get_state()).alpha == 0.0
+    assert hex_fg(entry_dis) != hex_fg(entry), "disabled entry fg should differ from enabled entry"
+    ib_box = ib.get_children()[0].get_children()[0]
+    assert hex_bg(ib_box) == "#3b4252", f"expected infobar #3b4252, got {hex_bg(ib_box)}"
+    w.destroy()
 PY
 python3 - "$XDG_CONFIG_HOME" <<'PY'
 import os, sys, gi
@@ -137,11 +165,14 @@ sed -i 's/^theme = .*/theme = "testlight"/' "$XDG_CONFIG_HOME/dwm-sky/themes.tom
 bash "$REPO_DIR/scripts/global-appearance-apply.sh" >/dev/null
 grep -qF 'Net/ThemeName "Adwaita"' "$XDG_CONFIG_HOME/xsettingsd/xsettingsd.conf"
 grep -qF 'gtk-theme-name=Adwaita' "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
+grep -qF 'gtk-application-prefer-dark-theme=0' "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
 grep -qF '#fffafafa' "$XDG_CONFIG_HOME/qt5ct/colors/dwm-sky.conf"
 
-# 3. Verify theme-apply.sh --no-restart reads cursor from settings.ini and rejects bad cursor size cleanly
+# 3. Verify theme-apply.sh --no-restart syncs appearance + reads cursor from settings.ini and rejects bad cursor size cleanly
 sed -i 's/^theme = .*/theme = "nord"/' "$XDG_CONFIG_HOME/dwm-sky/themes.toml"
 bash "$REPO_DIR/scripts/theme-apply.sh" --no-restart >/dev/null
+grep -q '^gtk-application-prefer-dark-theme=1$' "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
+grep -qF 'theme: nord' "$XDG_CONFIG_HOME/gtk-3.0/dwm-sky.css"
 grep -qF 'export XCURSOR_THEME="TestCursor"' "$XDG_CONFIG_HOME/dwm-sky/theme-env.sh"
 grep -qF 'export XCURSOR_SIZE="32"' "$XDG_CONFIG_HOME/dwm-sky/theme-env.sh"
 grep -qF "background = '#2E3440'" "$XDG_CONFIG_HOME/alacritty/active-theme.toml"

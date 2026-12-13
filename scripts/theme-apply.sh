@@ -341,9 +341,7 @@ if command -v dbus-update-activation-environment &>/dev/null; then
 fi
 
 
-if [[ "$NO_RESTART" -eq 0 ]]; then
-    APPEARANCE_APPLY="$(cd "$(dirname "$0")" && pwd)/global-appearance-apply.sh"
-    [[ -x "$APPEARANCE_APPLY" ]] && "$APPEARANCE_APPLY" >/dev/null 2>&1 || true
-fi
+APPEARANCE_APPLY="$(cd "$(dirname "$0")" && pwd)/global-appearance-apply.sh"
+[[ -x "$APPEARANCE_APPLY" ]] && "$APPEARANCE_APPLY" >/dev/null 2>&1 || true
 
 echo "theme-apply: applied theme '$THEME_NAME'"
