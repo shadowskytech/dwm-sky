@@ -9,11 +9,6 @@ pkill -9 -i lutris-wrapper
 pkill -9 -f 'steam'
 pkill -9 -f 'gameoverlayui'
 
-echo "Killing CEF processes..."
-pkill -9 -f 'CrGpuMain'
-pkill -9 -f 'CrUtilityMain'
-pkill -9 -f 'CrBrowserMain'
-pkill -9 -f 'CrRendererMain'
 
 PROTONCORE=(pv-bwrap pressure-vessel reaper wineserver winedevice services.exe explorer.exe)
 for PROG in "${PROTONCORE[@]}"; do

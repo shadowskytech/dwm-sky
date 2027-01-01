@@ -36,7 +36,7 @@ rofi_menu() {
         -hover-select -me-select-entry "" -me-accept-entry "!MousePrimary"
         -kb-cancel "Escape,Control+g,Control+bracketleft,!MouseSecondary"
     )
-    [ -f "${THEME_FILE:-}" ] && args+=(-theme "$THEME_FILE")
+    [ -f "${THEME_FILE:-}" ] && args+=(-theme "$THEME_FILE" -theme-str 'window { width: 26em; }')
     [ -n "$mesg" ] && args+=(-mesg "$mesg")
     rofi "${args[@]}" "$@"
 }
@@ -51,7 +51,7 @@ prompt_password() {
     if [ -f "${THEME_FILE:-}" ]; then
         args+=(
             -theme "$THEME_FILE"
-            -theme-str 'inputbar { children: [ prompt, entry ]; spacing: 10px; } entry { text-color: @fg; placeholder: "Type password..."; placeholder-color: @muted; } listview { enabled: false; }'
+            -theme-str 'window { width: 26em; } inputbar { children: [ prompt, entry ]; spacing: 10px; } entry { text-color: @fg; placeholder: "Type password..."; placeholder-color: @muted; } listview { enabled: false; }'
         )
     else
         args+=(-theme-str 'listview { enabled: false; }')
@@ -264,8 +264,17 @@ while true; do
             exit 0
             ;;
         "󰑐  Rescan networks")
-            RESCAN_MODE="yes"
-            continue
+            printf '%s\n' "${menu_lines[@]}" | rofi_menu "  Wi-Fi" "󰑐  Scanning Wi-Fi networks…" >/dev/null 2>&1 &
+            rpid=$!
+            nmcli device wifi rescan >/dev/null 2>&1 || true
+            sleep 2
+            if kill -0 "$rpid" 2>/dev/null; then
+                kill "$rpid" 2>/dev/null || true
+                wait "$rpid" 2>/dev/null || true
+                RESCAN_MODE="no"
+                continue
+            fi
+            exit 0
             ;;
         "󰤭  Turn Wi-Fi Off")
             nmcli radio wifi off

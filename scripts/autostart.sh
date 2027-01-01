@@ -70,6 +70,11 @@ if ! pgrep -x copyq >/dev/null; then
     copyq --start-server &
 fi
 
+# Bluetooth tray applet
+if command -v blueman-applet >/dev/null 2>&1 && ! pgrep -f '[b]lueman-applet' >/dev/null; then
+    blueman-applet 2>/dev/null &
+fi
+
 # Session locker (xss-lock hooks X11 screensaver, loginctl lock-session, and sleep to slock)
 LOCK_CMD="$(command -v dwm-lock || echo "$HOME/.local/share/dwm-sky/scripts/dwm-lock")"
 if ! pgrep -x xss-lock >/dev/null; then

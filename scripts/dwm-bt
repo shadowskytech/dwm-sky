@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# dwm-bt — Minimal Rofi Bluetooth manager matching dwm-wifi (--status for Polybar).
+set -euo pipefail
+
+command -v bluetoothctl >/dev/null 2>&1 || { echo "dwm-bt: bluetoothctl missing" >&2; exit 1; }
+
+THEME_FILE="$HOME/.config/rofi/themes/controlcenter.rasi"
+[ -f "$THEME_FILE" ] || THEME_FILE="$HOME/.local/share/dwm-sky/config/rofi/themes/controlcenter.rasi"
+
+notify() {
+    command -v notify-send >/dev/null 2>&1 && notify-send -a "dwm-bt" "$@" 2>/dev/null || true
+}
+
+is_powered() {
+    bluetoothctl show 2>/dev/null | grep -q "Powered: yes"
+}
+
+if [ "${1:-}" = "--status" ]; then
+    if ! is_powered; then
+        printf '%%{T1}%%{F#4c566a}󰂲%%{F-}%%{T-}\n'
+        exit 0
+    fi
+    mapfile -t conn < <(bluetoothctl devices Connected 2>/dev/null || true)
+    if [ "${#conn[@]}" -gt 0 ]; then
+        printf '%%{T1}%%{F#81a1c1}\uf293%%{F-}%%{T-} %%{T2}%s%%{T-}\n' "${conn[0]#Device ??:??:??:??:??:?? }"
+    else
+        printf '%%{T1}%%{F#81a1c1}\uf293%%{F-}%%{T-}\n'
+    fi
+    exit 0
+fi
+
+command -v rofi >/dev/null 2>&1 || { echo "dwm-bt: rofi missing" >&2; exit 1; }
+
+rofi_menu() {
+    local prompt="$1" mesg="${2:-}"
+    local args=(
+        -dmenu -i -p "$prompt"
+        -hover-select -me-select-entry "" -me-accept-entry "!MousePrimary"
+        -kb-cancel "Escape,Control+g,Control+bracketleft,!MouseSecondary"
+    )
+    [ -f "$THEME_FILE" ] && args+=(-theme "$THEME_FILE" -theme-str 'window { width: 26em; }')
+    [ -n "$mesg" ] && args+=(-mesg "$mesg")
+    rofi "${args[@]}"
+}
+
+# Print "label<TAB>mac<TAB>state" sorted: connected, paired, discovered.
+list_devices() {
+    local -A state=()
+    local line mac name info bat icon tag
+    while read -r _ mac name; do [ -n "${mac:-}" ] && state["$mac"]="discovered"; done < <(bluetoothctl devices 2>/dev/null || true)
+    while read -r _ mac _;    do [ -n "${mac:-}" ] && state["$mac"]="paired";     done < <(bluetoothctl devices Paired 2>/dev/null || true)
+    while read -r _ mac _;    do [ -n "${mac:-}" ] && state["$mac"]="connected";  done < <(bluetoothctl devices Connected 2>/dev/null || true)
+
+    local rows=()
+    while read -r _ mac name; do
+        [ -n "${mac:-}" ] || continue
+        [ -n "${name:-}" ] || name="$mac"
+        info="$(bluetoothctl info "$mac" 2>/dev/null || true)"
+        bat="$(sed -n 's/.*Battery Percentage:.*(\([0-9]*\)).*/\1/p' <<<"$info" | head -n1)"
+        case "${state[$mac]:-discovered}" in
+            connected)  icon="󰂱"; tag="[Connected${bat:+ ${bat}%}]"; order=0 ;;
+            paired)     icon="󰂯"; tag="[Paired]"; order=1 ;;
+            *)          icon="󰂰"; tag=""; order=2 ;;
+        esac
+        rows+=("${order}"$'\t'"${icon}  ${name}${tag:+  ${tag}}"$'\t'"${mac}"$'\t'"${state[$mac]:-discovered}")
+    done < <(bluetoothctl devices 2>/dev/null || true)
+
+    [ "${#rows[@]}" -gt 0 ] && printf '%s\n' "${rows[@]}" | sort -t$'\t' -k1,1n -k2,2f | cut -f2-
+}
+
+# Quick self-check for device-row formatting and status path.
+if [ "${1:-}" = "--test" ]; then
+    out="$("$0" --status)"
+    [[ "$out" == *"%{F#"* ]] || { echo "FAIL: bad --status output: $out" >&2; exit 1; }
+    echo "PASS: $out"
+    exit 0
+fi
+
+while true; do
+    if ! is_powered; then
+        choice="$(printf '󰂯  Turn Bluetooth On\n' | rofi_menu "Bluetooth" "Bluetooth is off" || true)"
+        if [[ "$choice" == *"Turn Bluetooth On"* ]]; then
+            bluetoothctl power on >/dev/null 2>&1 && notify "Bluetooth" "Turned on"
+            sleep 0.4
+            continue
+        fi
+        exit 0
+    fi
+
+    mapfile -t entries < <(list_devices)
+    menu_lines=("󰂲  Turn Bluetooth Off" "󰑐  Scan for devices (5s)")
+    for row in "${entries[@]}"; do
+        [ -n "$row" ] && menu_lines+=("${row%%$'\t'*}")
+    done
+    menu_lines+=("󰒓  More settings (Blueman)")
+
+    choice="$(printf '%s\n' "${menu_lines[@]}" | rofi_menu "Bluetooth" || true)"
+    [ -n "$choice" ] || exit 0
+
+    case "$choice" in
+        *"Turn Bluetooth Off"*)
+            bluetoothctl power off >/dev/null 2>&1 && notify "Bluetooth" "Turned off"
+            exit 0
+            ;;
+        *"More settings"*)
+            setsid blueman-manager </dev/null >/dev/null 2>&1 &
+            exit 0
+            ;;
+        *"Scan for devices"*)
+            printf '%s\n' "${menu_lines[@]}" | rofi_menu "Bluetooth" "󰑐  Scanning for devices (5s)…" >/dev/null 2>&1 &
+            rpid=$!
+            # bluetoothctl's own --timeout keeps discovery open; external timeout exits immediately on EOF.
+            bluetoothctl --timeout 5 scan on >/dev/null 2>&1 || true
+            if kill -0 "$rpid" 2>/dev/null; then
+                kill "$rpid" 2>/dev/null || true
+                wait "$rpid" 2>/dev/null || true
+                continue
+            fi
+            exit 0
+            ;;
+    esac
+
+    mac=""; state=""
+    for row in "${entries[@]}"; do
+        IFS=$'\t' read -r label rmac rstate <<<"$row"
+        if [ "$label" = "$choice" ]; then
+            mac="$rmac"; state="$rstate"
+            break
+        fi
+    done
+    [ -n "$mac" ] || exit 0
+
+    if [ "$state" = "connected" ]; then
+        act="$(printf '󰂲  Disconnect\n󰆴  Forget device\n' | rofi_menu "$choice" || true)"
+        case "$act" in
+            *Disconnect*)
+                bluetoothctl disconnect "$mac" >/dev/null 2>&1 && notify "Bluetooth" "Disconnected" || notify "Bluetooth" "Disconnect failed" --urgency=critical
+                ;;
+            *Forget*)
+                bluetoothctl remove "$mac" >/dev/null 2>&1 && notify "Bluetooth" "Removed $mac" || notify "Bluetooth" "Remove failed" --urgency=critical
+                ;;
+        esac
+    elif [ "$state" = "paired" ]; then
+        act="$(printf '󰂱  Connect\n󰆴  Forget device\n' | rofi_menu "$choice" || true)"
+        case "$act" in
+            *Connect*)
+                notify "Bluetooth" "Connecting…"
+                bluetoothctl connect "$mac" >/dev/null 2>&1 || notify "Bluetooth" "Connection failed" --urgency=critical
+                ;;
+            *Forget*)
+                bluetoothctl remove "$mac" >/dev/null 2>&1 && notify "Bluetooth" "Removed $mac" || notify "Bluetooth" "Remove failed" --urgency=critical
+                ;;
+        esac
+    else
+        notify "Bluetooth" "Pairing…"
+        if bluetoothctl pair "$mac" >/dev/null 2>&1; then
+            bluetoothctl trust "$mac" >/dev/null 2>&1 || true
+            bluetoothctl connect "$mac" >/dev/null 2>&1 || notify "Bluetooth" "Paired, connect failed" --urgency=critical
+        else
+            notify "Bluetooth" "Pairing failed" --urgency=critical
+        fi
+    fi
+    exit 0
+done

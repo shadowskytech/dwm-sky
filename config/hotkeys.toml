@@ -104,6 +104,11 @@ keys = [
   { mod="SUPER CTRL",                 key="x",   desc="play/pause",func="spawn",  cmd="playerctl play-pause" },
   { mod="SUPER CTRL",                 key="c",   desc="next",     func="spawn",  cmd="playerctl next" },
   { mod="SUPER CTRL",                 key="z",   desc="prev",     func="spawn",  cmd="playerctl previous" },
+  { mod="",                           key="XF86AudioPlay",  desc="Media play/pause", func="spawn", cmd="playerctl play-pause" },
+  { mod="",                           key="XF86AudioPause", desc="Media pause",      func="spawn", cmd="playerctl play-pause" },
+  { mod="",                           key="XF86AudioNext",  desc="Media next",       func="spawn", cmd="playerctl next" },
+  { mod="",                           key="XF86AudioPrev",  desc="Media prev",       func="spawn", cmd="playerctl previous" },
+  { mod="",                           key="XF86AudioStop",  desc="Media stop",       func="spawn", cmd="playerctl stop" },
   
   # precise Volume Control
   { mod="CTRL ALT",                   key="Up",   desc="Volume up (1%)",       func="spawn",  cmd="dwm-audio up 1" },
