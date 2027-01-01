@@ -60,7 +60,7 @@ custom_palette=false
 style=kvantum
 EOF
 
-# 1. Verify the curated Nord preset succeeds and preserves user CSS + kvantum choice
+# 1. Verify the curated Nord preset emits color-only tokens, proper theme fallback, and passes check-theme.py
 sed -i 's/^theme = .*/theme = "nord"/' "$XDG_CONFIG_HOME/dwm-sky/themes.toml"
 bash "$REPO_DIR/scripts/global-appearance-apply.sh" >/dev/null
 [[ -s "$XDG_CONFIG_HOME/gtk-3.0/dwm-sky.css" ]]
@@ -68,15 +68,22 @@ bash "$REPO_DIR/scripts/global-appearance-apply.sh" >/dev/null
 [[ -s "$XDG_CONFIG_HOME/qt5ct/colors/dwm-sky.conf" ]]
 [[ -s "$XDG_CONFIG_HOME/qt6ct/colors/dwm-sky.conf" ]]
 grep -qF "theme: nord" "$XDG_CONFIG_HOME/gtk-4.0/dwm-sky.css"
-grep -qF "treeview.view header button" "$XDG_CONFIG_HOME/gtk-3.0/dwm-sky.css"
-grep -qF "scale > trough > highlight" "$XDG_CONFIG_HOME/gtk-4.0/dwm-sky.css"
+grep -qF "@define-color accent_fg_color #111111;" "$XDG_CONFIG_HOME/gtk-3.0/dwm-sky.css"
+grep -qF -- "--view-bg-color:" "$XDG_CONFIG_HOME/gtk-4.0/dwm-sky.css"
+! grep -qF "treeview.view header button" "$XDG_CONFIG_HOME/gtk-3.0/dwm-sky.css"
+! grep -qF "scale > trough > highlight" "$XDG_CONFIG_HOME/gtk-4.0/dwm-sky.css"
+
+expected_gtk3_dark="Adwaita-dark"
+[[ -d /usr/share/themes/adw-gtk3-dark || -d "$HOME/.local/share/themes/adw-gtk3-dark" ]] && expected_gtk3_dark="adw-gtk3-dark"
 
 grep -qF '@import "dwm-sky.css";' "$XDG_CONFIG_HOME/gtk-3.0/gtk.css"
-grep -qF '/* user custom rule */' "$XDG_CONFIG_HOME/gtk-3.0/gtk.css"
-grep -qF 'Net/ThemeName "Adwaita"' "$XDG_CONFIG_HOME/xsettingsd/xsettingsd.conf"
-grep -q '^gtk-theme-name=Adwaita$' "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
+grep -qF '@import "dwm-sky.css";' "$XDG_CONFIG_HOME/gtk-4.0/gtk.css"
+grep -qF "Net/ThemeName \"$expected_gtk3_dark\"" "$XDG_CONFIG_HOME/xsettingsd/xsettingsd.conf"
+grep -q "^gtk-theme-name=$expected_gtk3_dark$" "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
 grep -q '^gtk-application-prefer-dark-theme=1$' "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
+grep -q '^gtk-interface-color-scheme=dark$' "$XDG_CONFIG_HOME/gtk-4.0/settings.ini"
 ! grep -q '^gtk-theme-name=' "$XDG_CONFIG_HOME/gtk-4.0/settings.ini"
+grep -q '^gtk-theme-name="Adwaita-dark"$' "$HOME/.gtkrc-2.0"
 grep -q '^custom_palette=true$' "$XDG_CONFIG_HOME/qt5ct/qt5ct.conf"
 grep -q '^custom_palette=false$' "$XDG_CONFIG_HOME/qt6ct/qt6ct.conf"
 grep -qF 'BackgroundNormal=46,52,64' "$XDG_CONFIG_HOME/kdeglobals"
@@ -94,62 +101,12 @@ assert cp.get("UiSettings", "ColorScheme") == "DwmSky"
 assert cp.get("General", "ColorScheme") == "DwmSky"
 PY
 
-if python3 -c 'import gi' 2>/dev/null; then
-python3 - "$XDG_CONFIG_HOME" <<'PY'
-import os, sys, gi
-cfg = sys.argv[1]
-gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk as Gtk3
-p3 = Gtk3.CssProvider()
-p3.connect("parsing-error", lambda _p, _s, err: sys.exit(f"GTK3 CSS error: {err}"))
-p3.load_from_path(os.path.join(cfg, "gtk-3.0/gtk.css"))
-if os.environ.get("DISPLAY"):
-    Gtk3.init([])
-    w = Gtk3.Window()
-    Gtk3.StyleContext.add_provider_for_screen(w.get_screen(), p3, Gtk3.STYLE_PROVIDER_PRIORITY_USER)
-    box = Gtk3.Box(orientation=Gtk3.Orientation.VERTICAL)
-    w.add(box)
-    btn = Gtk3.Button(label="Normal")
-    btn_flat = Gtk3.Button(label="Flat"); btn_flat.get_style_context().add_class("flat")
-    entry = Gtk3.Entry()
-    entry_dis = Gtk3.Entry(); entry_dis.set_sensitive(False)
-    ib = Gtk3.InfoBar(); ib.set_message_type(Gtk3.MessageType.INFO)
-    sb = Gtk3.Statusbar()
-    for wid in (btn, btn_flat, entry, entry_dis, ib, sb):
-        box.add(wid)
-    w.show_all()
+python3 "$REPO_DIR/scripts/check-theme.py"
 
-    def hex_bg(wid):
-        ctx = wid.get_style_context()
-        r = ctx.get_background_color(ctx.get_state())
-        return "#{:02x}{:02x}{:02x}".format(round(r.red * 255), round(r.green * 255), round(r.blue * 255))
+# 2. Verify light custom theme clears custom GTK CSS and uses adw-gtk3 / Adwaita fallback
+expected_gtk3_light="Adwaita"
+[[ -d /usr/share/themes/adw-gtk3 || -d "$HOME/.local/share/themes/adw-gtk3" ]] && expected_gtk3_light="adw-gtk3"
 
-    def hex_fg(wid):
-        ctx = wid.get_style_context()
-        r = ctx.get_color(ctx.get_state())
-        return "#{:02x}{:02x}{:02x}".format(round(r.red * 255), round(r.green * 255), round(r.blue * 255))
-
-    assert hex_bg(w) == "#2e3440", f"expected window #2e3440, got {hex_bg(w)}"
-    assert hex_bg(btn) == "#3b4252", f"expected button #3b4252, got {hex_bg(btn)}"
-    assert hex_fg(btn) == "#d8dee9", f"expected button fg #d8dee9, got {hex_fg(btn)}"
-    assert btn_flat.get_style_context().get_background_color(btn_flat.get_style_context().get_state()).alpha == 0.0
-    assert hex_fg(entry_dis) != hex_fg(entry), "disabled entry fg should differ from enabled entry"
-    ib_box = ib.get_children()[0].get_children()[0]
-    assert hex_bg(ib_box) == "#3b4252", f"expected infobar #3b4252, got {hex_bg(ib_box)}"
-    w.destroy()
-PY
-python3 - "$XDG_CONFIG_HOME" <<'PY'
-import os, sys, gi
-cfg = sys.argv[1]
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk as Gtk4
-p4 = Gtk4.CssProvider()
-p4.connect("parsing-error", lambda _p, _s, err: sys.exit(f"GTK4 CSS error: {err}"))
-p4.load_from_path(os.path.join(cfg, "gtk-4.0/gtk.css"))
-PY
-fi
-
-# 2. Verify light custom theme switches to Adwaita + custom Qt palette
 cat >> "$XDG_CONFIG_HOME/dwm-sky/themes.toml" <<'EOF'
 
 [theme.testlight]
@@ -163,9 +120,13 @@ polybar_urgent = "#cc2222"
 EOF
 sed -i 's/^theme = .*/theme = "testlight"/' "$XDG_CONFIG_HOME/dwm-sky/themes.toml"
 bash "$REPO_DIR/scripts/global-appearance-apply.sh" >/dev/null
-grep -qF 'Net/ThemeName "Adwaita"' "$XDG_CONFIG_HOME/xsettingsd/xsettingsd.conf"
-grep -qF 'gtk-theme-name=Adwaita' "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
-grep -qF 'gtk-application-prefer-dark-theme=0' "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
+[[ ! -s "$XDG_CONFIG_HOME/gtk-3.0/gtk.css" ]]
+[[ ! -s "$XDG_CONFIG_HOME/gtk-4.0/gtk.css" ]]
+grep -qF "Net/ThemeName \"$expected_gtk3_light\"" "$XDG_CONFIG_HOME/xsettingsd/xsettingsd.conf"
+grep -q "^gtk-theme-name=$expected_gtk3_light$" "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
+grep -q '^gtk-application-prefer-dark-theme=0$' "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
+grep -q '^gtk-interface-color-scheme=light$' "$XDG_CONFIG_HOME/gtk-4.0/settings.ini"
+grep -q '^gtk-theme-name="Adwaita"$' "$HOME/.gtkrc-2.0"
 grep -qF '#fffafafa' "$XDG_CONFIG_HOME/qt5ct/colors/dwm-sky.conf"
 
 # 3. Verify theme-apply.sh --no-restart syncs appearance + reads cursor from settings.ini and rejects bad cursor size cleanly
