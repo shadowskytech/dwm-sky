@@ -70,9 +70,9 @@ if ! pgrep -x copyq >/dev/null; then
     copyq --start-server &
 fi
 
-# Bluetooth tray applet
-if command -v blueman-applet >/dev/null 2>&1 && ! pgrep -f '[b]lueman-applet' >/dev/null; then
-    blueman-applet 2>/dev/null &
+# Use headless redshift instead of redshift-gtk to keep memory low
+if command -v redshift >/dev/null 2>&1 && ! pgrep -x redshift >/dev/null; then
+    redshift 2>/dev/null &
 fi
 
 # Session locker (xss-lock hooks X11 screensaver, loginctl lock-session, and sleep to slock)
