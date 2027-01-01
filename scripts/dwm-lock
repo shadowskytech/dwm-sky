@@ -160,6 +160,11 @@ if [[ -n "${XSS_SLEEP_LOCK_FD:-}" && -e "/dev/fd/$XSS_SLEEP_LOCK_FD" ]]; then
     "${LOCKER_CMD[@]}" {XSS_SLEEP_LOCK_FD}<&- &
     locker_pid=$!
     sleep 0.25
+    if ! kill -0 "$locker_pid" 2>/dev/null && [[ "${LOCKER_CMD[0]}" != "slock" ]] && command -v slock >/dev/null 2>&1; then
+        slock {XSS_SLEEP_LOCK_FD}<&- &
+        locker_pid=$!
+        sleep 0.25
+    fi
     exec {XSS_SLEEP_LOCK_FD}<&-
     wait "$locker_pid"
 else

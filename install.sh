@@ -36,7 +36,7 @@ ok "Build dependencies installed."
 # ── Runtime dependencies ─────────────────────────────────
 info "Installing runtime dependencies..."
 install_packages rofi picom dunst feh maim slop dex mate-polkit alsa-utils git unzip xclip \
-    xorg-xprop xdotool thunar gvfs tumbler thunar-archive-plugin engrampa unrar 7zip nwg-look xdg-user-dirs xdg-utils \
+    xorg-xprop xdotool thunar gvfs tumbler thunar-archive-plugin engrampa unrar 7zip xdg-user-dirs xdg-utils \
     xdg-desktop-portal-gtk pipewire pipewire-pulse wireplumber wiremix gnome-keyring networkmanager \
     libnotify rsync xss-lock brightnessctl i3lock copyq playerctl xsettingsd ffmpeg python
 install_packages gpu-screen-recorder \
@@ -50,7 +50,7 @@ ok "Runtime dependencies installed."
 info "Installing Qt/GTK dark-mode dependencies..."
 # dconf: required for gsettings to persist GTK color-scheme changes
 # qt6ct / qt5ct: QT_QPA_PLATFORMTHEME backend for Qt dark mode in standalone WMs
-install_packages dconf
+install_packages dconf adw-gtk-theme
 install_packages qt6ct 2>/dev/null || install_packages qt5ct 2>/dev/null \
     || warn "Neither qt6ct nor qt5ct found in repos — Qt apps may not respect dark mode."
 ok "Qt/GTK theming dependencies installed."

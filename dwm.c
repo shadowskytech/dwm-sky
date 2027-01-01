@@ -874,6 +874,12 @@ configurerequest(XEvent *e)
 	XWindowChanges wc;
 
 	if ((c = wintoclient(ev->window))) {
+		if (c->isfullscreen && c->fakefullscreen != 1) {
+			/* Keep real fullscreen clients from shrinking to top-left. */
+			configure(c);
+			XSync(dpy, False);
+			return;
+		}
 		if (ev->value_mask & CWBorderWidth)
 			c->bw = ev->border_width;
 		else if (c->isfloating || !selmon->lt[selmon->sellt]->arrange) {
@@ -4148,11 +4154,25 @@ updatetitle(Client *c)
 void
 updatewindowtype(Client *c)
 {
-	Atom state = getatomprop(c, netatom[NetWMState]);
+	int di;
+	unsigned long i, nitems, bytes_after;
+	unsigned char *p = NULL;
+	Atom da;
 	Atom wtype = getatomprop(c, netatom[NetWMWindowType]);
 
-	if (state == netatom[NetWMFullscreen])
-		setfullscreen(c, 1);
+	if (XGetWindowProperty(dpy, c->win, netatom[NetWMState], 0L, 64L, False, XA_ATOM,
+		&da, &di, &nitems, &bytes_after, &p) == Success && p) {
+		if (da == XA_ATOM && di == 32) {
+			Atom *states = (Atom *)p;
+			for (i = 0; i < nitems; i++) {
+				if (states[i] == netatom[NetWMFullscreen]) {
+					setfullscreen(c, 1);
+					break;
+				}
+			}
+		}
+		XFree(p);
+	}
 	if (wtype == netatom[NetWMWindowTypeDialog])
 		c->isfloating = 1;
 }
