@@ -235,6 +235,9 @@ else
     GTK3_THEME="adw-gtk3-dark"
     GTK2_THEME="Adwaita-dark"
 fi
+if [[ ! -d "/usr/share/themes/$GTK3_THEME" && ! -d "$HOME/.local/share/themes/$GTK3_THEME" ]]; then
+    GTK3_THEME="$GTK2_THEME"
+fi
 
 # Color-only named tokens for adw-gtk3-dark + Libadwaita (zero widget CSS selectors).
 # Unlink read-only /usr/share/themes/* symlinks (e.g. left by nwg-look) before writing.
@@ -359,12 +362,18 @@ fi
 
 if command -v gsettings >/dev/null 2>&1; then
     if gsettings writable org.gnome.desktop.interface color-scheme >/dev/null 2>&1; then
-        gsettings set org.gnome.desktop.interface color-scheme "$GTK_COLOR_SCHEME" \
-            || printf 'GSettings color-scheme update failed\n' >&2
+        cur_cs="$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)"
+        if [[ "$cur_cs" != "'$GTK_COLOR_SCHEME'" ]]; then
+            gsettings set org.gnome.desktop.interface color-scheme "$GTK_COLOR_SCHEME" \
+                || printf 'GSettings color-scheme update failed\n' >&2
+        fi
     fi
     if gsettings writable org.gnome.desktop.interface gtk-theme >/dev/null 2>&1; then
-        gsettings set org.gnome.desktop.interface gtk-theme "$GTK3_THEME" \
-            || printf 'GSettings GTK theme update failed\n' >&2
+        cur_th="$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null || true)"
+        if [[ "$cur_th" != "'$GTK3_THEME'" ]]; then
+            gsettings set org.gnome.desktop.interface gtk-theme "$GTK3_THEME" \
+                || printf 'GSettings GTK theme update failed\n' >&2
+        fi
     fi
 fi
 
